@@ -737,6 +737,51 @@ describe('validateBrokerServiceCR', () => {
     expect(error).toContain('spec.resources.limits.memory: Memory value must be greater than 0');
   });
 
+  it('returns null for valid CPU and memory requests and CPU limit', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: {
+        resources: {
+          requests: { cpu: '250m', memory: '1Gi' },
+          limits: { cpu: '1', memory: '2Gi' },
+        },
+      },
+    };
+    expect(validateBrokerServiceCR(cr, dumpYaml(cr))).toBeNull();
+  });
+
+  it('rejects an invalid CPU request', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: { resources: { requests: { cpu: '2Gi' }, limits: { memory: '2Gi' } } },
+    };
+    expect(validateBrokerServiceCR(cr, dumpYaml(cr))).toContain('spec.resources.requests.cpu:');
+  });
+
+  it('rejects an invalid CPU limit', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: { resources: { limits: { cpu: 'abc', memory: '2Gi' } } },
+    };
+    expect(validateBrokerServiceCR(cr, dumpYaml(cr))).toContain('spec.resources.limits.cpu:');
+  });
+
+  it('rejects an invalid memory request', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: { resources: { requests: { memory: '500m' }, limits: { memory: '2Gi' } } },
+    };
+    expect(validateBrokerServiceCR(cr, dumpYaml(cr))).toContain('spec.resources.requests.memory:');
+  });
+
+  it('accepts any Kubernetes memory quantity for the request (not only Mi/Gi)', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: { resources: { requests: { memory: '512M' }, limits: { memory: '2Gi' } } },
+    };
+    expect(validateBrokerServiceCR(cr, dumpYaml(cr))).toBeNull();
+  });
+
   it('collects multiple errors separated by newlines', () => {
     const cr: BrokerService = {
       ...validBrokerServiceCR,

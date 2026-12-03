@@ -1,6 +1,11 @@
 import type { Dispatch } from 'react';
 import { createContext, useContext } from 'react';
-import type { BrokerService } from '../../k8s/types';
+import type {
+  BrokerService,
+  BrokerServiceSpec,
+  ResourceList,
+  ResourceRequirements,
+} from '../../k8s/types';
 import { FORM_MEMORY_REGEX, validateBrokerServiceCR } from '../../validation/k8s';
 
 export interface LabelEntry {
@@ -40,6 +45,22 @@ export type BrokerServiceFormAction =
   | { type: 'COPY_LABELS_FROM_SERVICE'; payload: Record<string, string> | undefined }
   | { type: 'SET_MEMORY_VALUE'; payload: string }
   | { type: 'SET_MEMORY_UNIT'; payload: 'Mi' | 'Gi' }
+  /**
+   * Sets spec.resources.requests.cpu, the CPU the scheduler reserves per broker pod.
+   * An empty payload removes the key so Kubernetes defaults it.
+   */
+  | { type: 'SET_CPU_REQUEST'; payload: string }
+  /**
+   * Sets spec.resources.limits.cpu, the most CPU a broker pod may use before it is throttled.
+   * An empty payload removes the key so no CPU cap is applied.
+   */
+  | { type: 'SET_CPU_LIMIT'; payload: string }
+  /**
+   * Sets spec.resources.requests.memory, the memory the scheduler reserves per broker pod.
+   * Kept separate from the Mi/Gi memory limit fields because a request accepts any Kubernetes quantity.
+   * An empty payload removes the key so Kubernetes defaults it.
+   */
+  | { type: 'SET_MEMORY_REQUEST'; payload: string }
   /**
    * Overrides the broker container image.
    * An empty or whitespace-only payload removes spec.image so the operator uses its default.
@@ -142,7 +163,47 @@ const syncLabelsToMetadata = (cr: BrokerService, labels: LabelEntry[]): void => 
   }
 };
 
-/** Syncs memory value and unit into the CR's spec.resources.limits.memory field. */
+/**
+ * Removes one requests/limits entry when the user clears a resource field, then drops
+ * any `requests`, `limits` or `resources` object left empty so the YAML preview never
+ * shows `resources: {}` and the operator applies its own defaults.
+ * Builds new nested objects instead of deleting in place, because the reducer only
+ * shallow-copies `spec` and the nested objects are still shared with the previous state.
+ *
+ * @param spec - The reducer's working copy of the spec (already detached from the previous state)
+ * @param kind - Which block the entry belongs to: requests or limits
+ * @param resource - Which entry to remove: cpu or memory
+ */
+const removeResourceQuantity = (
+  spec: BrokerServiceSpec,
+  kind: keyof ResourceRequirements,
+  resource: keyof ResourceList,
+): void => {
+  const remaining: ResourceList = Object.fromEntries(
+    Object.entries(spec.resources?.[kind] ?? {}).filter(([key]) => key !== resource),
+  );
+  // YAML such as `requests:` with no value loads as null, despite the declared type.
+  const blocks = Object.entries({ ...spec.resources, [kind]: remaining }) as [
+    string,
+    ResourceList | null | undefined,
+  ][];
+  const resources: ResourceRequirements = Object.fromEntries(
+    blocks.filter(([, entries]) => entries && Object.keys(entries).length > 0),
+  );
+  if (Object.keys(resources).length) {
+    spec.resources = resources;
+  } else {
+    delete spec.resources;
+  }
+};
+
+/**
+ * Writes the memory limit into the CR, keeping any other requests and limits.
+ *
+ * @param cr - The reducer's working copy of the CR
+ * @param memoryValue - Numeric part of the memory limit as typed in the form
+ * @param memoryUnit - Unit selected in the form's Mi/Gi dropdown
+ */
 const syncMemoryToSpec = (
   cr: BrokerService,
   memoryValue: string,
@@ -150,7 +211,13 @@ const syncMemoryToSpec = (
 ): void => {
   cr.spec = {
     ...cr.spec,
-    resources: { limits: { memory: buildMemoryString(memoryValue, memoryUnit) } },
+    resources: {
+      ...cr.spec?.resources,
+      limits: {
+        ...cr.spec?.resources?.limits,
+        memory: buildMemoryString(memoryValue, memoryUnit),
+      },
+    },
   };
 };
 
@@ -215,6 +282,39 @@ export const brokerServiceReducer = (
 
     case 'SET_MEMORY_UNIT':
       memoryUnit = action.payload;
+      break;
+
+    case 'SET_CPU_REQUEST':
+      if (action.payload) {
+        cr.spec.resources = {
+          ...cr.spec.resources,
+          requests: { ...cr.spec.resources?.requests, cpu: action.payload },
+        };
+      } else {
+        removeResourceQuantity(cr.spec, 'requests', 'cpu');
+      }
+      break;
+
+    case 'SET_CPU_LIMIT':
+      if (action.payload) {
+        cr.spec.resources = {
+          ...cr.spec.resources,
+          limits: { ...cr.spec.resources?.limits, cpu: action.payload },
+        };
+      } else {
+        removeResourceQuantity(cr.spec, 'limits', 'cpu');
+      }
+      break;
+
+    case 'SET_MEMORY_REQUEST':
+      if (action.payload) {
+        cr.spec.resources = {
+          ...cr.spec.resources,
+          requests: { ...cr.spec.resources?.requests, memory: action.payload },
+        };
+      } else {
+        removeResourceQuantity(cr.spec, 'requests', 'memory');
+      }
       break;
 
     case 'SET_IMAGE': {
