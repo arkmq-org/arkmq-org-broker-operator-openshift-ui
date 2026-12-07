@@ -672,6 +672,47 @@ test.describe('BrokerService Edit Page', () => {
     expect(spec.resources?.limits?.memory).toBe('4Gi');
   });
 
+  test('saves CPU and memory requests and CPU limit to the cluster', async ({ page }) => {
+    applyYaml(
+      brokerServiceYaml(EDIT_SERVICE_NAME, EDIT_NAMESPACE, {
+        'app.kubernetes.io/instance': EDIT_SERVICE_NAME,
+      }),
+    );
+    await waitForCondition(
+      'brokerservice',
+      EDIT_SERVICE_NAME,
+      EDIT_NAMESPACE,
+      'Valid',
+      'True',
+      120000,
+    );
+
+    await login(page, username, password);
+    await page.goto(editPath, { waitUntil: 'load' });
+    await expect(page.locator('[data-test="edit-brokerservice-title"]')).toBeVisible({
+      timeout: 30000,
+    });
+
+    await page.locator('[data-test="broker-service-cpu-request"]').fill('250m');
+    await page.locator('[data-test="broker-service-cpu-limit"]').fill('1');
+    await page.locator('[data-test="broker-service-memory-request"]').fill('1Gi');
+    await page.locator('[data-test="save-broker-service-button"]').click();
+
+    await page.waitForURL(new RegExp(`${EDIT_SERVICE_NAME}(?!.*/edit)`), { timeout: 30000 });
+
+    const resource = getResource('brokerservice', EDIT_SERVICE_NAME, EDIT_NAMESPACE);
+    const spec = resource.spec as {
+      resources?: {
+        requests?: { cpu?: string; memory?: string };
+        limits?: { cpu?: string; memory?: string };
+      };
+    };
+    expect(spec.resources?.requests?.cpu).toBe('250m');
+    expect(spec.resources?.requests?.memory).toBe('1Gi');
+    expect(spec.resources?.limits?.cpu).toBe('1');
+    expect(spec.resources?.limits?.memory).toBe('2Gi');
+  });
+
   test('reload discards unsaved memory edits and restores cluster values', async ({ page }) => {
     applyYaml(
       brokerServiceYaml(EDIT_SERVICE_NAME, EDIT_NAMESPACE, {

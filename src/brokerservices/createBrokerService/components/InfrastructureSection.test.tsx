@@ -53,11 +53,14 @@ beforeEach(() => {
 });
 
 describe('InfrastructureSection', () => {
-  it('renders the section title and memory form label', () => {
+  it('renders the section title and all resource field labels', () => {
     render(<InfrastructureSection />);
 
     expect(screen.getByText('Infrastructure & Capacity')).toBeInTheDocument();
-    expect(screen.getByText('Memory (RAM)')).toBeInTheDocument();
+    expect(screen.getByText('Memory Limit')).toBeInTheDocument();
+    expect(screen.getByText('Memory Request')).toBeInTheDocument();
+    expect(screen.getByText('CPU Request')).toBeInTheDocument();
+    expect(screen.getByText('CPU Limit')).toBeInTheDocument();
   });
 
   it('passes memoryValue and memoryUnit from state to MemoryInput', () => {
@@ -99,5 +102,50 @@ describe('InfrastructureSection', () => {
       type: 'SET_MEMORY_UNIT',
       payload: 'Mi',
     });
+  });
+
+  it('shows resource values from the CR in the optional fields', () => {
+    mockUseBrokerServiceFormState.mockReturnValue({
+      memoryValue: '2',
+      memoryUnit: 'Gi',
+      cr: {
+        spec: {
+          resources: {
+            requests: { cpu: '250m', memory: '1Gi' },
+            limits: { cpu: '1', memory: '2Gi' },
+          },
+        },
+      },
+    });
+
+    render(<InfrastructureSection />);
+
+    expect(screen.getByTestId('broker-service-cpu-request')).toHaveValue('250m');
+    expect(screen.getByTestId('broker-service-cpu-limit')).toHaveValue('1');
+    expect(screen.getByTestId('broker-service-memory-request')).toHaveValue('1Gi');
+  });
+
+  it.each([
+    ['broker-service-cpu-request', 'SET_CPU_REQUEST', '500m'],
+    ['broker-service-cpu-limit', 'SET_CPU_LIMIT', '2'],
+    ['broker-service-memory-request', 'SET_MEMORY_REQUEST', '1Gi'],
+  ])('typing in %s dispatches %s', (testId, type, value) => {
+    render(<InfrastructureSection />);
+
+    fireEvent.change(screen.getByTestId(testId), { target: { value } });
+
+    expect(mockDispatch).toHaveBeenCalledWith({ type, payload: value });
+  });
+
+  it('shows a format error for an invalid CPU limit', () => {
+    mockUseBrokerServiceFormState.mockReturnValue({
+      memoryValue: '2',
+      memoryUnit: 'Gi',
+      cr: { spec: { resources: { limits: { cpu: '2Gi', memory: '2Gi' } } } },
+    });
+
+    render(<InfrastructureSection />);
+
+    expect(screen.getByText(/Invalid CPU quantity/)).toBeInTheDocument();
   });
 });
