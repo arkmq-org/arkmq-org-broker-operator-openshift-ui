@@ -256,6 +256,63 @@ describe('EditBrokerServicePage', () => {
     });
   });
 
+  it('loads CPU and memory requests and CPU limit from the cluster CR into the form', () => {
+    mockUseK8sWatchResource.mockReturnValue([
+      {
+        ...mockBrokerService,
+        spec: {
+          resources: {
+            requests: { cpu: '250m', memory: '1Gi' },
+            limits: { cpu: '1', memory: '2Gi' },
+          },
+        },
+      },
+      true,
+      undefined,
+    ]);
+
+    renderEditPage();
+
+    expect(screen.getByTestId('broker-service-cpu-request')).toHaveValue('250m');
+    expect(screen.getByTestId('broker-service-cpu-limit')).toHaveValue('1');
+    expect(screen.getByTestId('broker-service-memory-request')).toHaveValue('1Gi');
+    expect(screen.getByTestId('memory-value-input')).toHaveValue('2');
+  });
+
+  it('submits full resource requirements entered in the form', async () => {
+    const user = userEvent.setup();
+    let mockK8sUpdateArgs: { data: BrokerService } | undefined;
+    mockK8sUpdate.mockImplementationOnce((args: { data: BrokerService }) => {
+      mockK8sUpdateArgs = args;
+      return Promise.resolve(mockBrokerService);
+    });
+
+    renderEditPage();
+
+    await user.type(screen.getByTestId('broker-service-cpu-request'), '250m');
+    await user.type(screen.getByTestId('broker-service-cpu-limit'), '1');
+    await user.type(screen.getByTestId('broker-service-memory-request'), '1Gi');
+    await user.click(screen.getByTestId('save-broker-service-button'));
+
+    await waitFor(() => {
+      expect(mockK8sUpdateArgs?.data.spec?.resources).toEqual({
+        requests: { cpu: '250m', memory: '1Gi' },
+        limits: { cpu: '1', memory: '2Gi' },
+      });
+    });
+  });
+
+  it('disables save while a resource quantity is invalid', async () => {
+    const user = userEvent.setup();
+
+    renderEditPage();
+
+    await user.type(screen.getByTestId('broker-service-cpu-limit'), '2Gi');
+
+    expect(screen.getByText(/Invalid CPU quantity/)).toBeInTheDocument();
+    expect(screen.getByTestId('save-broker-service-button')).toBeDisabled();
+  });
+
   it('submits the resourceVersion from the reloaded CR, not the initial prop', async () => {
     const user = userEvent.setup();
     const reloadedBroker: BrokerService = {
