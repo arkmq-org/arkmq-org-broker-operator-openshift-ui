@@ -372,6 +372,9 @@ export const validateBrokerAppCR = (cr: BrokerAppCR, yaml?: string): string | nu
  * Validates all managed BrokerService fields before accepting a YAML-parsed CR into form state.
  * The form decomposes memory into a numeric value and a unit (Mi or Gi); values with other
  * formats would be silently converted to defaults, so they are rejected here.
+ * CPU requests/limits and the memory request accept any Kubernetes quantity, using the
+ * same checks as BrokerApp resources. Empty resource fields are skipped so the operator
+ * defaults apply.
  *
  * @param cr - Parsed BrokerService CR from YAML or live form state
  * @param yaml - Raw YAML text for line numbers in error messages; omit for form-only validation
@@ -398,6 +401,24 @@ export const validateBrokerServiceCR = (cr: BrokerService, yaml?: string): strin
       const numError = validateMemoryValue(memMatch[1]);
       if (numError) errors.push(fmt('spec.resources.limits.memory', numError));
     }
+  }
+
+  const cpuReq = cr.spec?.resources?.requests?.cpu;
+  if (cpuReq) {
+    const err = validateCpuQuantity(cpuReq);
+    if (err) errors.push(fmt('spec.resources.requests.cpu', err));
+  }
+
+  const cpuLim = cr.spec?.resources?.limits?.cpu;
+  if (cpuLim) {
+    const err = validateCpuQuantity(cpuLim);
+    if (err) errors.push(fmt('spec.resources.limits.cpu', err));
+  }
+
+  const memReq = cr.spec?.resources?.requests?.memory;
+  if (memReq) {
+    const err = validateMemoryQuantity(memReq);
+    if (err) errors.push(fmt('spec.resources.requests.memory', err));
   }
 
   const envVars = cr.spec?.env ?? [];

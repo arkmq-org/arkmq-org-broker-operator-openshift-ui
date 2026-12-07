@@ -155,7 +155,6 @@
   "Loading...": "Loading...",
   "Manage the addresses for this app. Owned addresses are provisioned on the broker. External addresses reference addresses from other apps.": "Manage the addresses for this app. Owned addresses are provisioned on the broker. External addresses reference addresses from other apps.",
   "Maximum number of favorites ({{maxCount}}) reached. To add another favorite, remove an existing page from your favorites.": "Maximum number of favorites ({{maxCount}}) reached. To add another favorite, remove an existing page from your favorites.",
-  "Memory (RAM)": "Memory (RAM)",
   "Memory allocation per broker pod.": "Memory allocation per broker pod.",
   "Memory Limit": "Memory Limit",
   "Memory Request": "Memory Request",

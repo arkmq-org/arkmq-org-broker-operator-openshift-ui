@@ -328,6 +328,117 @@ describe('brokerServiceReducer', () => {
     expect(next.cr.spec?.resources?.limits?.memory).toBe('2Mi');
   });
 
+  it('SET_CPU_REQUEST, SET_CPU_LIMIT and SET_MEMORY_REQUEST write resources onto the CR', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, { type: 'SET_CPU_REQUEST', payload: '250m' });
+    state = brokerServiceReducer(state, { type: 'SET_CPU_LIMIT', payload: '1' });
+    state = brokerServiceReducer(state, { type: 'SET_MEMORY_REQUEST', payload: '1Gi' });
+
+    expect(state.cr.spec?.resources).toEqual({
+      requests: { cpu: '250m', memory: '1Gi' },
+      limits: { cpu: '1', memory: '2Gi' },
+    });
+    expect(state.hasChanges).toBe(true);
+  });
+
+  it('clearing request fields removes the keys and the empty requests object', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, { type: 'SET_CPU_REQUEST', payload: '250m' });
+    state = brokerServiceReducer(state, { type: 'SET_MEMORY_REQUEST', payload: '1Gi' });
+    state = brokerServiceReducer(state, { type: 'SET_CPU_REQUEST', payload: '' });
+    state = brokerServiceReducer(state, { type: 'SET_MEMORY_REQUEST', payload: '' });
+
+    expect(state.cr.spec?.resources).toEqual({ limits: { memory: '2Gi' } });
+  });
+
+  it('clearing a resource field does not mutate the previous state', () => {
+    const before = brokerServiceReducer(createState(), {
+      type: 'SET_CPU_REQUEST',
+      payload: '250m',
+    });
+    const after = brokerServiceReducer(before, { type: 'SET_CPU_REQUEST', payload: '' });
+
+    expect(before.cr.spec?.resources?.requests).toEqual({ cpu: '250m' });
+    expect(after.cr.spec?.resources?.requests).toBeUndefined();
+  });
+
+  it('clearing a field tolerates a null resources block loaded from YAML', () => {
+    let state = brokerServiceReducer(createState(), {
+      type: 'SET_MODEL',
+      payload: {
+        apiVersion: 'broker.arkmq.org/v1beta2',
+        kind: 'BrokerService',
+        metadata: { name: 'svc', namespace: TEST_NAMESPACE },
+        spec: {
+          resources: { requests: null, limits: { memory: '2Gi', cpu: '1' } },
+        } as unknown as BrokerService['spec'],
+      },
+    });
+    state = brokerServiceReducer(state, { type: 'SET_CPU_LIMIT', payload: '' });
+
+    expect(state.cr.spec?.resources).toEqual({ limits: { memory: '2Gi' } });
+  });
+
+  it('clearing the CPU limit keeps the memory limit', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, { type: 'SET_CPU_LIMIT', payload: '2' });
+    state = brokerServiceReducer(state, { type: 'SET_CPU_LIMIT', payload: '' });
+
+    expect(state.cr.spec?.resources).toEqual({ limits: { memory: '2Gi' } });
+  });
+
+  it('memory limit edits keep CPU limits and requests', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, { type: 'SET_CPU_LIMIT', payload: '1' });
+    state = brokerServiceReducer(state, { type: 'SET_CPU_REQUEST', payload: '500m' });
+    state = brokerServiceReducer(state, { type: 'SET_MEMORY_VALUE', payload: '4' });
+    state = brokerServiceReducer(state, { type: 'SET_MEMORY_UNIT', payload: 'Mi' });
+
+    expect(state.cr.spec?.resources).toEqual({
+      requests: { cpu: '500m' },
+      limits: { cpu: '1', memory: '4Mi' },
+    });
+  });
+
+  it('SET_MODEL keeps CPU and requests from the incoming CR and later edits keep them too', () => {
+    let state = brokerServiceReducer(createState(), {
+      type: 'SET_MODEL',
+      payload: {
+        apiVersion: 'broker.arkmq.org/v1beta2',
+        kind: 'BrokerService',
+        metadata: { name: 'svc', namespace: TEST_NAMESPACE },
+        spec: {
+          resources: {
+            requests: { cpu: '250m', memory: '1Gi' },
+            limits: { cpu: '1', memory: '2Gi' },
+          },
+        },
+      },
+    });
+    state = brokerServiceReducer(state, { type: 'SET_NAME', payload: 'svc-2' });
+
+    expect(state.cr.spec?.resources).toEqual({
+      requests: { cpu: '250m', memory: '1Gi' },
+      limits: { cpu: '1', memory: '2Gi' },
+    });
+  });
+
+  it('createBrokerServiceStateFromCr keeps the full resources block of a cluster CR', () => {
+    const state = createBrokerServiceStateFromCr({
+      apiVersion: 'broker.arkmq.org/v1beta2',
+      kind: 'BrokerService',
+      metadata: { name: 'svc', namespace: TEST_NAMESPACE },
+      spec: { resources: { requests: { memory: '512Mi' }, limits: { memory: '1Gi', cpu: '2' } } },
+    });
+
+    expect(state.cr.spec?.resources).toEqual({
+      requests: { memory: '512Mi' },
+      limits: { memory: '1Gi', cpu: '2' },
+    });
+    expect(state.memoryValue).toBe('1');
+    expect(state.memoryUnit).toBe('Gi');
+  });
+
   it('SET_MODEL populates labels and memory from an existing CR', () => {
     const state = createState();
     const newCr: BrokerService = {

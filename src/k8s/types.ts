@@ -92,11 +92,7 @@ export interface BrokerServiceSpec {
    * (app.metadata.namespace == service.metadata.namespace).
    */
   appSelectorExpression?: string;
-  resources?: {
-    limits?: {
-      memory?: string;
-    };
-  };
+  resources?: ResourceRequirements;
   env?: {
     name: string;
     value: string;
