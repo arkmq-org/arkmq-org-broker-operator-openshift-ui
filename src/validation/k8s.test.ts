@@ -16,6 +16,7 @@ import {
   validateYamlDuplicateBrokerAppMatchLabels,
   validateBrokerAppCR,
   validateBrokerServiceCR,
+  validateCelExpression,
 } from './k8s';
 
 describe('validateDNS1123', () => {
@@ -662,6 +663,57 @@ describe('validateBrokerAppCR', () => {
   });
 });
 
+describe('validateCelExpression', () => {
+  it('returns null for an empty string (operator default)', () => {
+    expect(validateCelExpression('')).toBeNull();
+  });
+
+  it('returns null for whitespace-only expressions', () => {
+    expect(validateCelExpression('   ')).toBeNull();
+    expect(validateCelExpression('\t\n')).toBeNull();
+  });
+
+  it('returns null for a valid equality on app name', () => {
+    expect(validateCelExpression('app.metadata.name == "my-app"')).toBeNull();
+  });
+
+  it('returns null for the same-namespace placeholder expression', () => {
+    expect(
+      validateCelExpression('app.metadata.namespace == service.metadata.namespace'),
+    ).toBeNull();
+  });
+
+  it('returns null for a valid label field comparison', () => {
+    expect(validateCelExpression('app.metadata.labels.tier == "prod"')).toBeNull();
+  });
+
+  it('returns null when a valid expression has surrounding whitespace', () => {
+    expect(validateCelExpression('  app.metadata.name == "x"  ')).toBeNull();
+  });
+
+  it('returns an error for an incomplete comparison', () => {
+    expect(validateCelExpression('app.metadata.name ==')).not.toBeNull();
+  });
+
+  it('returns an error for invalid operator syntax', () => {
+    expect(validateCelExpression('bad ===')).not.toBeNull();
+  });
+
+  it('returns an error for unmatched parentheses', () => {
+    expect(validateCelExpression('(((')).not.toBeNull();
+  });
+
+  it('returns an error for unmatched brackets', () => {
+    expect(validateCelExpression('app.metadata.labels[')).not.toBeNull();
+  });
+
+  it('returns a non-empty error string for invalid syntax', () => {
+    const error = validateCelExpression('not-valid-cel!!!');
+    expect(error).toEqual(expect.any(String));
+    expect(error?.length).toBeGreaterThan(0);
+  });
+});
+
 const validBrokerServiceCR: BrokerService = {
   apiVersion: 'broker.arkmq.org/v1beta2',
   kind: 'BrokerService',
@@ -795,5 +847,28 @@ describe('validateBrokerServiceCR', () => {
     };
     const error = validateBrokerServiceCR(cr, dumpYaml(cr));
     expect(error).toContain('spec.env: Duplicate environment variable name "BROKER_LOG_LEVEL"');
+  });
+
+  it('rejects invalid CEL in spec.appSelectorExpression', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: {
+        resources: { limits: { memory: '2Gi' } },
+        appSelectorExpression: 'bad ===',
+      },
+    };
+    const error = validateBrokerServiceCR(cr, dumpYaml(cr));
+    expect(error).toContain('spec.appSelectorExpression');
+  });
+
+  it('accepts valid CEL in spec.appSelectorExpression', () => {
+    const cr: BrokerService = {
+      ...validBrokerServiceCR,
+      spec: {
+        resources: { limits: { memory: '2Gi' } },
+        appSelectorExpression: 'app.metadata.name == "my-app"',
+      },
+    };
+    expect(validateBrokerServiceCR(cr, dumpYaml(cr))).toBeNull();
   });
 });

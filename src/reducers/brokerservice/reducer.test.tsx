@@ -328,6 +328,75 @@ describe('brokerServiceReducer', () => {
     expect(next.cr.spec?.resources?.limits?.memory).toBe('2Mi');
   });
 
+  it('SET_APP_SELECTOR_EXPRESSION sets the expression from empty state', () => {
+    const state = createState();
+    const expression = 'app.metadata.name == "my-app"';
+
+    const next = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: expression,
+    });
+
+    expect(next.cr.spec?.appSelectorExpression).toBe(expression);
+  });
+
+  it('SET_APP_SELECTOR_EXPRESSION updates an existing expression', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: 'app.metadata.name == "old-app"',
+    });
+
+    state = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: 'app.metadata.namespace == service.metadata.namespace',
+    });
+
+    expect(state.cr.spec?.appSelectorExpression).toBe(
+      'app.metadata.namespace == service.metadata.namespace',
+    );
+  });
+
+  it('SET_APP_SELECTOR_EXPRESSION clears the expression when payload is empty', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: 'app.metadata.name == "my-app"',
+    });
+
+    state = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: '',
+    });
+
+    expect(state.cr.spec?.appSelectorExpression).toBeUndefined();
+  });
+
+  it('SET_APP_SELECTOR_EXPRESSION clears the expression when payload is whitespace-only', () => {
+    let state = createState();
+    state = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: 'app.metadata.name == "my-app"',
+    });
+
+    state = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: '   ',
+    });
+
+    expect(state.cr.spec?.appSelectorExpression).toBeUndefined();
+  });
+
+  it('SET_APP_SELECTOR_EXPRESSION trims the payload before writing to the CR', () => {
+    const state = createState();
+    const next = brokerServiceReducer(state, {
+      type: 'SET_APP_SELECTOR_EXPRESSION',
+      payload: '  app.metadata.name == "my-app"  ',
+    });
+
+    expect(next.cr.spec?.appSelectorExpression).toBe('app.metadata.name == "my-app"');
+  });
+
   it('SET_MODEL populates labels and memory from an existing CR', () => {
     const state = createState();
     const newCr: BrokerService = {
