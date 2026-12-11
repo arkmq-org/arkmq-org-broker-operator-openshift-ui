@@ -141,6 +141,51 @@ describe('LoadedAppsSection', () => {
     ).toHaveTextContent('-');
   });
 
+  it('shows Draining status when a loaded app has deletionTimestamp set', () => {
+    const drainingApp: BrokerAppCR = {
+      ...makeApp('draining-app'),
+      metadata: {
+        name: 'draining-app',
+        namespace: 'default',
+        deletionTimestamp: '2026-01-01T00:00:00Z',
+      },
+    };
+    mockUseK8sWatchResources.mockReturnValue(watched(drainingApp));
+
+    render(
+      <LoadedAppsSection
+        brokerService={serviceServing({ name: 'draining-app', namespace: 'default' })}
+      />,
+    );
+
+    expect(screen.getByTestId('loaded-app-status-default-draining-app')).toHaveTextContent(
+      'Draining',
+    );
+  });
+
+  it('shows Draining status when a loaded app has Unbinding condition reason', () => {
+    const unbindingApp: BrokerAppCR = {
+      ...makeApp('unbinding-app'),
+      status: {
+        ...makeApp('unbinding-app').status,
+        conditions: [
+          { type: 'Deployed', status: K8sResourceConditionStatus.False, reason: 'Unbinding' },
+        ],
+      },
+    };
+    mockUseK8sWatchResources.mockReturnValue(watched(unbindingApp));
+
+    render(
+      <LoadedAppsSection
+        brokerService={serviceServing({ name: 'unbinding-app', namespace: 'default' })}
+      />,
+    );
+
+    expect(screen.getByTestId('loaded-app-status-default-unbinding-app')).toHaveTextContent(
+      'Draining',
+    );
+  });
+
   it('shows a spinner rather than failing while a named app has not loaded', () => {
     mockUseK8sWatchResources.mockReturnValue({
       'tenant-a/tenant-app': { data: null, loaded: false, loadError: undefined },

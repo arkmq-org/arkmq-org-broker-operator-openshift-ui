@@ -13,6 +13,7 @@ const STATUS_LABELS = {
   Warning: 'Warning',
   Failed: 'Failed',
   Pending: 'Pending',
+  Draining: 'Draining',
 };
 
 const DEFAULT_OPTIONS = {
@@ -115,6 +116,22 @@ describe('BrokerServiceListRow', () => {
     });
     renderRow(service);
     expect(screen.getByText('Warning')).toBeInTheDocument();
+  });
+
+  it('shows the Draining label when deletionTimestamp is set', () => {
+    renderRow(
+      makeService({
+        metadata: {
+          name: 'my-messaging-service',
+          namespace: 'test-namespace',
+          deletionTimestamp: '2026-01-01T00:00:00Z',
+        },
+        status: {
+          conditions: [{ type: 'Ready', status: K8sResourceConditionStatus.True }],
+        },
+      }),
+    );
+    expect(screen.getByText('Draining')).toBeInTheDocument();
   });
 
   it('renders a dash in the labels cell when there are no labels', () => {

@@ -17,6 +17,7 @@ const DEFAULT_OPTIONS = {
     Warning: 'Warning',
     Failed: 'Failed',
     Pending: 'Pending',
+    Draining: 'Draining',
   },
 };
 
@@ -131,6 +132,33 @@ describe('BrokerAppListRow', () => {
     );
     expect(screen.queryByText('2026-07-07T00:00:00Z')).not.toBeInTheDocument();
     expect(screen.getByText('-')).toBeInTheDocument();
+  });
+
+  it('shows the Draining label when deletionTimestamp is set', () => {
+    renderRow(
+      makeApp({
+        metadata: {
+          name: 'my-app',
+          namespace: 'test-namespace',
+          deletionTimestamp: '2026-01-01T00:00:00Z',
+        },
+        status: { conditions: [{ type: 'Deployed', status: K8sResourceConditionStatus.True }] },
+      }),
+    );
+    expect(screen.getByText('Draining')).toBeInTheDocument();
+  });
+
+  it('shows the Draining label when Deployed condition reason is Unbinding', () => {
+    renderRow(
+      makeApp({
+        status: {
+          conditions: [
+            { type: 'Deployed', status: K8sResourceConditionStatus.False, reason: 'Unbinding' },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText('Draining')).toBeInTheDocument();
   });
 
   it('renders the actions menu toggle for an app with name and namespace', () => {

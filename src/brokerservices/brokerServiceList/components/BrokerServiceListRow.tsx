@@ -9,6 +9,7 @@ import {
 import { BrokerServiceModel } from '../../../k8s/models';
 import type { BrokerService } from '../../../k8s/types';
 import {
+  DRAINING_DISPLAY,
   getReadyConditionDisplay,
   type ReadyConditionLabelKey,
 } from '../../../shared-components/resourceList/getReadyConditionDisplay';
@@ -39,7 +40,9 @@ export const BrokerServiceListRow = (
   const namespace = service.metadata?.namespace;
   const labels = service.metadata?.labels ?? {};
   const labelEntries = Object.entries(labels);
-  const { labelKey, color } = getReadyConditionDisplay(service.status?.conditions);
+  const { labelKey, color } = service.metadata?.deletionTimestamp
+    ? DRAINING_DISPLAY
+    : getReadyConditionDisplay(service.status?.conditions);
   const listPath =
     name && namespace
       ? `/k8s/ns/${namespace}/${BrokerServiceModel.apiGroup ?? 'broker.arkmq.org'}~${BrokerServiceModel.apiVersion}~${BrokerServiceModel.kind}`

@@ -16,6 +16,7 @@ import { ResourceDetailsActionsMenu } from '../../shared-components/resourceDeta
 import { ResourceDetailsBreadcrumb } from '../../shared-components/resourceDetails/ResourceDetailsBreadcrumb';
 import { ResourceDetailsFavoriteButton } from '../../shared-components/resourceDetails/ResourceDetailsFavoriteButton';
 import { ResourceStatusBadge } from '../../shared-components/resourceDetails/ResourceStatusBadge';
+import { isBrokerAppDraining } from '../../shared-components/resourceList/getReadyConditionDisplay';
 import { BrokerAppOverviewTab } from './components/overview/BrokerAppOverviewTab';
 import { BrokerAppResourcesTab } from './components/resources/BrokerAppResourcesTab';
 import { BrokerAppYamlTab } from './components/yaml/BrokerAppYamlTab';
@@ -57,6 +58,7 @@ const BrokerAppDetailsPage: FC<BrokerAppDetailsPageProps> = ({ namespace }) => {
     Warning: t('Warning'),
     Failed: t('Failed'),
     Pending: t('Pending'),
+    Draining: t('Draining'),
   };
 
   const pages = [
@@ -139,6 +141,7 @@ const BrokerAppDetailsPage: FC<BrokerAppDetailsPageProps> = ({ namespace }) => {
                 statusLabels={statusLabels}
                 conditionType="Deployed"
                 falseWithoutErrorAs="Pending"
+                isDraining={isBrokerAppDraining(brokerApp)}
                 dataTest={`broker-app-details-status-${namespace}-${name}`}
               />
             </FlexItem>

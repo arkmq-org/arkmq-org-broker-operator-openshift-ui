@@ -1,12 +1,46 @@
-import { K8sResourceConditionStatus, type K8sResourceCondition } from '../../k8s/types';
+import {
+  K8sResourceConditionStatus,
+  type BrokerAppCR,
+  type K8sResourceCondition,
+} from '../../k8s/types';
 
-export type ReadyConditionLabelKey = 'Running' | 'Warning' | 'Failed' | 'Pending';
+export type ReadyConditionLabelKey = 'Running' | 'Warning' | 'Failed' | 'Pending' | 'Draining';
 
-export type ReadyConditionLabelColor = 'green' | 'orange' | 'red' | 'grey';
+export type ReadyConditionLabelColor = 'green' | 'orange' | 'red' | 'grey' | 'blue';
 
 export interface ReadyConditionDisplay {
   labelKey: ReadyConditionLabelKey;
   color: ReadyConditionLabelColor;
+}
+
+/** Constant display for resources undergoing message drain before deletion. */
+export const DRAINING_DISPLAY: ReadyConditionDisplay = {
+  labelKey: 'Draining',
+  color: 'blue',
+};
+
+/**
+ * Whether a condition indicates the resource is draining addresses before
+ * unbinding — triggered when a BrokerService's CEL expression ejects a
+ * previously-matched BrokerApp. The operator sets the Deployed condition
+ * reason to "Unbinding" in this case.
+ */
+function isConditionDraining(
+  conditions: K8sResourceCondition[] | undefined,
+  conditionType: string,
+): boolean {
+  return conditions?.some((c) => c.type === conditionType && c.reason === 'Unbinding') ?? false;
+}
+
+/**
+ * Whether a BrokerApp is draining pending messages — either because it is
+ * being deleted (deletionTimestamp) or because the operator is unbinding it
+ * after a BrokerService CEL change.
+ */
+export function isBrokerAppDraining(app: BrokerAppCR): boolean {
+  return (
+    !!app.metadata?.deletionTimestamp || isConditionDraining(app.status?.conditions, 'Deployed')
+  );
 }
 
 const FAILED_REASON_PATTERN = /(Error|Failed)$/;

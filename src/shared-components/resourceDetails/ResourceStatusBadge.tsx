@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { Label } from '@patternfly/react-core';
 import type { K8sResourceCondition } from '../../k8s/types';
 import {
+  DRAINING_DISPLAY,
   getReadyConditionDisplay,
   type ReadyConditionLabelKey,
 } from '../resourceList/getReadyConditionDisplay';
@@ -17,6 +18,8 @@ export interface ResourceStatusBadgeProps {
    * BrokerService defaults to Warning; BrokerApp uses Pending.
    */
   falseWithoutErrorAs?: 'Warning' | 'Pending';
+  /** Whether the resource is being deleted with pending message drain. */
+  isDraining?: boolean;
   /** Optional test id for the badge element. */
   dataTest?: string;
 }
@@ -31,13 +34,12 @@ export const ResourceStatusBadge: FC<ResourceStatusBadgeProps> = ({
   statusLabels,
   conditionType = 'Ready',
   falseWithoutErrorAs = 'Warning',
+  isDraining = false,
   dataTest,
 }) => {
-  const { labelKey, color } = getReadyConditionDisplay(
-    conditions,
-    conditionType,
-    falseWithoutErrorAs,
-  );
+  const { labelKey, color } = isDraining
+    ? DRAINING_DISPLAY
+    : getReadyConditionDisplay(conditions, conditionType, falseWithoutErrorAs);
 
   return (
     <Label color={color} data-test={dataTest ?? 'resource-status-badge'}>

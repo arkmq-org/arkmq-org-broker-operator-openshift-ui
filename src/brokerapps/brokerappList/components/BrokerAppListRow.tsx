@@ -9,7 +9,9 @@ import {
 import { BrokerAppModel, BrokerServiceModel } from '../../../k8s/models';
 import type { BrokerAppCR } from '../../../k8s/types';
 import {
+  DRAINING_DISPLAY,
   getReadyConditionDisplay,
+  isBrokerAppDraining,
   type ReadyConditionLabelKey,
 } from '../../../shared-components/resourceList/getReadyConditionDisplay';
 import { ResourceListRowActions } from '../../../shared-components/resourceList/ResourceListRowActions';
@@ -49,11 +51,10 @@ export const BrokerAppListRow = (
       : undefined;
   const boundService = app.status?.service;
 
-  const { labelKey, color } = getReadyConditionDisplay(
-    app.status?.conditions,
-    'Deployed',
-    'Pending',
-  );
+  const isDraining = isBrokerAppDraining(app);
+  const { labelKey, color } = isDraining
+    ? DRAINING_DISPLAY
+    : getReadyConditionDisplay(app.status?.conditions, 'Deployed', 'Pending');
 
   return [
     {

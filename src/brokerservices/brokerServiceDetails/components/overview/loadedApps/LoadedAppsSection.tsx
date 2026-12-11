@@ -5,7 +5,11 @@ import { Table, Thead, Tbody, Tr, Th, Td } from '@patternfly/react-table';
 import { useTranslation } from 'react-i18next';
 import { BrokerAppModel } from '../../../../../k8s/models';
 import type { BrokerService } from '../../../../../k8s/types';
-import { getReadyConditionDisplay } from '../../../../../shared-components/resourceList/getReadyConditionDisplay';
+import {
+  DRAINING_DISPLAY,
+  getReadyConditionDisplay,
+  isBrokerAppDraining,
+} from '../../../../../shared-components/resourceList/getReadyConditionDisplay';
 import { useBoundBrokerApps } from './useBoundBrokerApps';
 
 export interface LoadedAppsSectionProps {
@@ -25,6 +29,7 @@ export const LoadedAppsSection: FC<LoadedAppsSectionProps> = ({ brokerService })
     Warning: t('Warning'),
     Failed: t('Failed'),
     Pending: t('Pending'),
+    Draining: t('Draining'),
   };
 
   return (
@@ -60,11 +65,10 @@ export const LoadedAppsSection: FC<LoadedAppsSectionProps> = ({ brokerService })
               loadedApps.map((app) => {
                 const name = app.metadata?.name;
                 const namespace = app.metadata?.namespace;
-                const { labelKey, color } = getReadyConditionDisplay(
-                  app.status?.conditions,
-                  'Deployed',
-                  'Pending',
-                );
+                const isDraining = isBrokerAppDraining(app);
+                const { labelKey, color } = isDraining
+                  ? DRAINING_DISPLAY
+                  : getReadyConditionDisplay(app.status?.conditions, 'Deployed', 'Pending');
 
                 return (
                   <Tr key={`${namespace ?? ''}-${name ?? ''}`}>
