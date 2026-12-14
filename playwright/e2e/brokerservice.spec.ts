@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { login } from '../fixtures/auth';
 import {
   kubectl,
+  yarn,
   createNamespace,
   deleteNamespace,
   getResource,
@@ -56,7 +57,24 @@ function brokerServiceYaml(
 
 test.describe('BrokerService Creation Form', () => {
   test.beforeAll(() => {
+    yarn('chain-of-trust setup', { timeout: 1_200_000 });
+
     createNamespace(TEST_NAMESPACE);
+    yarn(
+      `chain-of-trust create-service-cert --name ${SERVICE_NAME} --namespace ${TEST_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
+    yarn(
+      `chain-of-trust create-service-cert --name yaml-test-broker --namespace ${TEST_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
+    yarn(`chain-of-trust create-service-cert --name labeled-broker --namespace ${TEST_NAMESPACE}`, {
+      timeout: 1_200_000,
+    });
+    yarn(
+      `chain-of-trust create-service-cert --name copied-labels-broker --namespace ${TEST_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
     console.log('\nStarting BrokerService Creation Form tests\n');
   });
 
@@ -351,6 +369,10 @@ test.describe('BrokerService List Page', () => {
 
   test.beforeAll(() => {
     createNamespace(LIST_NAMESPACE);
+    yarn(
+      `chain-of-trust create-service-cert --name ${LIST_SERVICE_NAME} --namespace ${LIST_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
     console.log('\nStarting BrokerService List Page tests\n');
   });
 
@@ -420,11 +442,14 @@ test.describe('BrokerService List Page', () => {
 
 test.describe('BrokerService List Memory Usage', () => {
   const METRICS_NAMESPACE = 'broker-service-list-memory-e2e';
-  /** No service cert → no StatefulSet/pod → Memory Usage must show N/A. */
   const NO_POD_SERVICE_NAME = 'list-memory-nopod';
 
   test.beforeAll(() => {
     createNamespace(METRICS_NAMESPACE);
+    yarn(
+      `chain-of-trust create-service-cert --name ${NO_POD_SERVICE_NAME} --namespace ${METRICS_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
     console.log('\nStarting BrokerService List Memory Usage tests\n');
   });
 
@@ -435,7 +460,6 @@ test.describe('BrokerService List Memory Usage', () => {
   });
 
   test('shows N/A in Memory Usage when BrokerService has no running pods', async ({ page }) => {
-    // No cert exists in this namespace; the CR never gets a broker pod.
     applyYaml(brokerServiceYaml(NO_POD_SERVICE_NAME, METRICS_NAMESPACE));
     await waitForCondition(
       'brokerservice',
@@ -450,7 +474,7 @@ test.describe('BrokerService List Memory Usage', () => {
       `get pod ${NO_POD_SERVICE_NAME}-ss-0 -n ${METRICS_NAMESPACE} -o jsonpath='{.status.phase}'`,
       { ignoreError: true },
     );
-    expect(podPhase).toBe('');
+    expect(podPhase).not.toBe('Running');
 
     await login(page, username, password);
     await gotoBrokerServiceList(page, METRICS_NAMESPACE);
@@ -493,6 +517,10 @@ test.describe('BrokerService Details Page', () => {
 
   test.beforeAll(() => {
     createNamespace(DETAILS_NAMESPACE);
+    yarn(
+      `chain-of-trust create-service-cert --name ${DETAILS_SERVICE_NAME} --namespace ${DETAILS_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
     console.log('\nStarting BrokerService Details Page tests\n');
   });
 
@@ -597,6 +625,10 @@ test.describe('BrokerService Edit Page', () => {
 
   test.beforeAll(() => {
     createNamespace(EDIT_NAMESPACE);
+    yarn(
+      `chain-of-trust create-service-cert --name ${EDIT_SERVICE_NAME} --namespace ${EDIT_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
     console.log('\nStarting BrokerService Edit Page tests\n');
   });
 

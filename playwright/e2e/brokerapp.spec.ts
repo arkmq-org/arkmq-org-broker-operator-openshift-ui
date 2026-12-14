@@ -40,11 +40,13 @@ test.describe('BrokerApp lifecycle', () => {
 
     createNamespace(TEST_NAMESPACE);
 
-    // Service cert must exist in the namespace before the BrokerService CR is
-    // applied, otherwise the operator will not create the StatefulSet.
-    console.log(`\nCreating BrokerService certificate...`);
+    console.log(`\nCreating BrokerService certificates...`);
     yarn(
       `chain-of-trust create-service-cert --name ${SERVICE_NAME} --namespace ${TEST_NAMESPACE}`,
+      { timeout: 1_200_000 },
+    );
+    yarn(
+      `chain-of-trust create-service-cert --name labeled-for-app-copy --namespace ${TEST_NAMESPACE}`,
       { timeout: 1_200_000 },
     );
 
