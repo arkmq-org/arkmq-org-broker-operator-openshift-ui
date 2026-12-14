@@ -9,6 +9,18 @@ jest.mock('react-router', () => ({
   ),
 }));
 
+// Fills in {{placeholders}} so the alert's generation numbers can be asserted.
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown>) =>
+      key.replace(/{{(\w+)}}/g, (match: string, name: string) =>
+        opts && name in opts ? String(opts[name]) : match,
+      ),
+    i18n: { changeLanguage: () => Promise.resolve() },
+  }),
+  Trans: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 const brokerApp: BrokerAppCR = {
   apiVersion: 'broker.arkmq.org/v1beta2',
   kind: 'BrokerApp',
@@ -115,6 +127,41 @@ describe('BrokerAppOverviewTab', () => {
   it('does not show drain alert when deletionTimestamp is absent', () => {
     render(<BrokerAppOverviewTab obj={brokerApp} />);
     expect(screen.queryByTestId('drain-in-progress-alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the reconciliation pending alert when observedGeneration lags behind generation', () => {
+    const pendingApp: BrokerAppCR = {
+      ...brokerApp,
+      metadata: { ...brokerApp.metadata, generation: 3 },
+      status: { ...brokerApp.status, observedGeneration: 2 },
+    };
+
+    render(<BrokerAppOverviewTab obj={pendingApp} />);
+
+    expect(screen.getByTestId('broker-app-reconciliation-pending')).toBeInTheDocument();
+    expect(screen.getByText('Reconciliation pending')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The operator has not yet processed the latest changes (generation 3). Last reconciled generation: 2.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the reconciliation pending alert when generations match', () => {
+    const syncedApp: BrokerAppCR = {
+      ...brokerApp,
+      metadata: { ...brokerApp.metadata, generation: 3 },
+      status: { ...brokerApp.status, observedGeneration: 3 },
+    };
+
+    render(<BrokerAppOverviewTab obj={syncedApp} />);
+
+    expect(screen.queryByTestId('broker-app-reconciliation-pending')).not.toBeInTheDocument();
+  });
+
+  it('hides the reconciliation pending alert when observedGeneration is absent', () => {
+    render(<BrokerAppOverviewTab obj={brokerApp} />);
+    expect(screen.queryByTestId('broker-app-reconciliation-pending')).not.toBeInTheDocument();
   });
 
   it('renders without crashing when serviceSelector is missing from the CR', () => {

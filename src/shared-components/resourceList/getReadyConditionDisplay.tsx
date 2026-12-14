@@ -43,6 +43,15 @@ export function isBrokerAppDraining(app: BrokerAppCR): boolean {
   );
 }
 
+/** Whether the operator has not yet processed the latest spec edit (false if either generation is missing). */
+export function isReconciliationPending(app: BrokerAppCR): boolean {
+  const generation = app.metadata?.generation;
+  const observedGeneration = app.status?.observedGeneration;
+  return (
+    generation !== undefined && observedGeneration !== undefined && observedGeneration < generation
+  );
+}
+
 const FAILED_REASON_PATTERN = /(Error|Failed)$/;
 
 export function getReadyConditionDisplay(

@@ -55,6 +55,8 @@ export interface BrokerAppServiceBinding {
 }
 
 export interface BrokerAppStatus {
+  /** Last metadata.generation the operator reconciled. */
+  observedGeneration?: number;
   conditions?: K8sResourceCondition[];
   /** Set by the operator once the app is bound to a BrokerService. */
   service?: BrokerAppServiceBinding;

@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { BrokerServiceModel } from '../../../../k8s/models';
 import type { BrokerAppCR } from '../../../../k8s/types';
-import { isBrokerAppDraining } from '../../../../shared-components/resourceList/getReadyConditionDisplay';
+import {
+  isBrokerAppDraining,
+  isReconciliationPending,
+} from '../../../../shared-components/resourceList/getReadyConditionDisplay';
 import { ConditionsTable } from '../../../../shared-components/resourceDetails/ConditionsTable';
 import { ResourceLabelsAndAnnotations } from '../../../../shared-components/resourceDetails/ResourceLabelsAndAnnotations';
 import { ConnectionInformationSection } from './connectionInformation/ConnectionInformationSection';
@@ -49,6 +52,24 @@ export const BrokerAppOverviewTab: FC<BrokerAppOverviewTabProps> = ({ obj }) => 
                     {t('View drain progress')}
                   </Link>
                 </>
+              )}
+            </Alert>
+          </StackItem>
+        )}
+        {obj && isReconciliationPending(obj) && (
+          <StackItem>
+            <Alert
+              variant="info"
+              isInline
+              title={t('Reconciliation pending')}
+              data-test="broker-app-reconciliation-pending"
+            >
+              {t(
+                'The operator has not yet processed the latest changes (generation {{generation}}). Last reconciled generation: {{observedGeneration}}.',
+                {
+                  generation: obj.metadata?.generation,
+                  observedGeneration: obj.status?.observedGeneration,
+                },
               )}
             </Alert>
           </StackItem>
