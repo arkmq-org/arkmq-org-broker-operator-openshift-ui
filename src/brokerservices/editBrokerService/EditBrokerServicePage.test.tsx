@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   k8sGet,
-  k8sUpdate,
+  k8sPatch,
   useAccessReview,
   useK8sWatchResource,
 } from '@openshift-console/dynamic-plugin-sdk';
@@ -43,7 +43,7 @@ const mockUseLocation = useLocation as jest.Mock;
 const mockUseK8sWatchResource = useK8sWatchResource as jest.Mock;
 const mockUseAccessReview = useAccessReview as jest.Mock;
 const mockK8sGet = k8sGet as jest.Mock;
-const mockK8sUpdate = k8sUpdate as jest.Mock;
+const mockK8sPatch = k8sPatch as jest.Mock;
 
 const renderEditPage = () => render(<EditBrokerServicePage />);
 
@@ -55,7 +55,7 @@ beforeEach(() => {
   mockUseAccessReview.mockReturnValue([true, false]);
   mockUseK8sWatchResource.mockReturnValue([mockBrokerService, true, undefined]);
   mockK8sGet.mockResolvedValue(mockBrokerService);
-  mockK8sUpdate.mockResolvedValue(mockBrokerService);
+  mockK8sPatch.mockResolvedValue(mockBrokerService);
 });
 
 describe('resolveReturnPath', () => {
@@ -239,28 +239,47 @@ describe('EditBrokerServicePage', () => {
     expect(mockNavigate).toHaveBeenCalledWith(returnPath);
   });
 
-  it('submits the CR with the original resourceVersion', async () => {
+  it('navigates to details on Save when the user has not changed user-owned fields', async () => {
     const user = userEvent.setup();
-    let mockK8sUpdateArgs: { data: BrokerService } | undefined;
-    mockK8sUpdate.mockImplementationOnce((args: { data: BrokerService }) => {
-      mockK8sUpdateArgs = args;
-      return Promise.resolve(mockBrokerService);
-    });
-
     renderEditPage();
 
     await user.click(screen.getByTestId('save-broker-service-button'));
 
     await waitFor(() => {
-      expect(mockK8sUpdateArgs?.data.metadata?.resourceVersion).toBe('12345');
+      expect(mockNavigate).toHaveBeenCalledWith(
+        `/k8s/ns/${TEST_NAMESPACE}/broker.arkmq.org~v1beta2~BrokerService/${SERVICE_NAME}`,
+      );
     });
+    expect(mockK8sPatch).not.toHaveBeenCalled();
   });
 
-  it('submits the resourceVersion from the reloaded CR, not the initial prop', async () => {
+  it('calls k8sPatch with spec only after a form edit, omitting resourceVersion and status', async () => {
+    const user = userEvent.setup();
+    renderEditPage();
+
+    const memoryInput = screen.getByTestId('memory-value-input');
+    await user.clear(memoryInput);
+    await user.type(memoryInput, '8');
+    await user.click(screen.getByTestId('save-broker-service-button'));
+
+    await waitFor(() => {
+      expect(mockK8sPatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resource: { metadata: { name: SERVICE_NAME, namespace: TEST_NAMESPACE } },
+          data: [expect.objectContaining({ op: 'replace', path: '/spec' })],
+        }),
+      );
+    });
+    expect(JSON.stringify(mockK8sPatch.mock.calls)).not.toContain('resourceVersion');
+    expect(JSON.stringify(mockK8sPatch.mock.calls)).not.toContain('"/status"');
+  });
+
+  it('uses the reloaded CR as the patch baseline so unchanged fields after reload are not sent', async () => {
     const user = userEvent.setup();
     const reloadedBroker: BrokerService = {
       ...mockBrokerService,
       metadata: { ...mockBrokerService.metadata, resourceVersion: '99999' },
+      spec: { resources: { limits: { memory: '4Gi' } } },
     };
     mockK8sGet.mockResolvedValue(reloadedBroker);
 
@@ -270,18 +289,16 @@ describe('EditBrokerServicePage', () => {
     await waitFor(() => {
       expect(mockK8sGet).toHaveBeenCalled();
     });
-
-    let mockK8sUpdateArgs: { data: BrokerService } | undefined;
-    mockK8sUpdate.mockImplementationOnce((args: { data: BrokerService }) => {
-      mockK8sUpdateArgs = args;
-      return Promise.resolve(reloadedBroker);
+    await waitFor(() => {
+      expect(screen.getByTestId('memory-value-input')).toHaveValue('4');
     });
 
     await user.click(screen.getByTestId('save-broker-service-button'));
 
     await waitFor(() => {
-      expect(mockK8sUpdateArgs?.data.metadata?.resourceVersion).toBe('99999');
+      expect(mockNavigate).toHaveBeenCalled();
     });
+    expect(mockK8sPatch).not.toHaveBeenCalled();
   });
 
   it('shows a reload error alert when k8sGet fails', async () => {
@@ -297,17 +314,20 @@ describe('EditBrokerServicePage', () => {
     });
   });
 
-  it('shows a submit error alert when k8sUpdate fails', async () => {
+  it('shows a submit error alert when k8sPatch fails', async () => {
     const user = userEvent.setup();
-    mockK8sUpdate.mockRejectedValueOnce(new Error('cluster update failed'));
+    mockK8sPatch.mockRejectedValueOnce(new Error('cluster patch failed'));
 
     renderEditPage();
 
+    const memoryInput = screen.getByTestId('memory-value-input');
+    await user.clear(memoryInput);
+    await user.type(memoryInput, '8');
     await user.click(screen.getByTestId('save-broker-service-button'));
 
     await waitFor(() => {
       expect(screen.getByText('An error occurred')).toBeInTheDocument();
-      expect(screen.getByText('cluster update failed')).toBeInTheDocument();
+      expect(screen.getByText('cluster patch failed')).toBeInTheDocument();
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });

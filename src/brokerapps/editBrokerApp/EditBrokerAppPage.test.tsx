@@ -2,7 +2,7 @@ import * as React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  k8sUpdate,
+  k8sPatch,
   useAccessReview,
   useK8sWatchResource,
 } from '@openshift-console/dynamic-plugin-sdk';
@@ -57,7 +57,7 @@ jest.mock('../../shared-components/ResourceFormEditor', () => ({
 
 const mockUseK8sWatchResource = useK8sWatchResource as jest.Mock;
 const mockUseAccessReview = useAccessReview as jest.Mock;
-const mockK8sUpdate = k8sUpdate as jest.Mock;
+const mockK8sPatch = k8sPatch as jest.Mock;
 
 const sampleBrokerApp: BrokerAppCR = {
   apiVersion: 'broker.arkmq.org/v1beta2',
@@ -82,7 +82,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUseAccessReview.mockReturnValue([true, false]);
   mockUseK8sWatchResource.mockReturnValue([sampleBrokerApp, true, undefined]);
-  mockK8sUpdate.mockResolvedValue(sampleBrokerApp);
+  mockK8sPatch.mockResolvedValue(sampleBrokerApp);
 });
 
 describe('EditBrokerAppPage', () => {
@@ -121,15 +121,37 @@ describe('EditBrokerAppPage', () => {
     expect(screen.getByText('Resource name cannot be changed after creation.')).toBeInTheDocument();
   });
 
-  it('calls k8sUpdate on Save', async () => {
+  it('navigates to details on Save when the user has not changed user-owned fields', async () => {
     const user = userEvent.setup();
     render(<EditBrokerAppPage />);
 
     await user.click(screen.getByTestId('brokerapp-save-btn'));
 
     await waitFor(() => {
-      expect(mockK8sUpdate).toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        '/k8s/ns/test-ns/broker.arkmq.org~v1beta2~BrokerApp/my-app',
+      );
     });
+    expect(mockK8sPatch).not.toHaveBeenCalled();
+  });
+
+  it('calls k8sPatch with spec only after a form edit, omitting resourceVersion and status', async () => {
+    const user = userEvent.setup();
+    render(<EditBrokerAppPage />);
+
+    await user.type(screen.getByTestId('brokerapp-cpu-request'), '100m');
+    await user.click(screen.getByTestId('brokerapp-save-btn'));
+
+    await waitFor(() => {
+      expect(mockK8sPatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resource: { metadata: { name: 'my-app', namespace: 'test-ns' } },
+          data: [expect.objectContaining({ op: 'replace', path: '/spec' })],
+        }),
+      );
+    });
+    expect(JSON.stringify(mockK8sPatch.mock.calls)).not.toContain('resourceVersion');
+    expect(JSON.stringify(mockK8sPatch.mock.calls)).not.toContain('"/status"');
   });
 
   it('navigates to list page on Cancel when no changes', async () => {

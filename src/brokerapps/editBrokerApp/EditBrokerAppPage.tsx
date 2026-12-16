@@ -1,14 +1,11 @@
 import type { FC } from 'react';
-import { useCallback, useReducer } from 'react';
+import { useCallback, useReducer, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import {
-  k8sUpdate,
-  useAccessReview,
-  useK8sWatchResource,
-} from '@openshift-console/dynamic-plugin-sdk';
+import { useAccessReview, useK8sWatchResource } from '@openshift-console/dynamic-plugin-sdk';
 import { EmptyState, EmptyStateBody, PageSection, Spinner, Title } from '@patternfly/react-core';
 import { BrokerAppModel } from '../../k8s/models';
+import { patchUserFields, snapshotResource } from '../../k8s/patchUserFields';
 import type { BrokerAppCR } from '../../k8s/types';
 import {
   brokerAppReducer,
@@ -37,15 +34,27 @@ const EditBrokerAppForm: FC<EditBrokerAppFormProps> = ({ brokerApp, namespace, n
       resetChanges: true,
     }),
   );
+  const baselineRef = useRef(snapshotResource(formState.cr));
 
   const listPath = `/k8s/ns/${namespace}/${BrokerAppModel.apiGroup ?? 'broker.arkmq.org'}~${BrokerAppModel.apiVersion}~${BrokerAppModel.kind}`;
   const detailsPath = `${listPath}/${name}`;
 
   const cancelPath = new URLSearchParams(location.search).get('returnUrl') ?? listPath;
 
+  /**
+   * Restores the form from the watched CR and replaces the JSON Patch baseline.
+   * Save diffs against this snapshot so a Reload does not patch fields the user did not change after reload.
+   */
   const handleReload = useCallback(() => {
     dispatch({ type: 'SET_MODEL', payload: brokerApp, resetChanges: true });
-  }, [brokerApp]);
+    baselineRef.current = snapshotResource(
+      brokerAppReducer(createInitialBrokerAppState(namespace), {
+        type: 'SET_MODEL',
+        payload: brokerApp,
+        resetChanges: true,
+      }).cr,
+    );
+  }, [brokerApp, namespace]);
 
   return (
     <BrokerAppFormStateContext.Provider value={formState}>
@@ -54,7 +63,11 @@ const EditBrokerAppForm: FC<EditBrokerAppFormProps> = ({ brokerApp, namespace, n
           title={t('Edit BrokerApp')}
           namespace={namespace}
           onSubmit={async (cr: BrokerAppCR) => {
-            await k8sUpdate({ model: BrokerAppModel, data: cr });
+            await patchUserFields({
+              model: BrokerAppModel,
+              original: baselineRef.current,
+              edited: cr,
+            });
             void navigate(detailsPath);
           }}
           onCancel={() => {
