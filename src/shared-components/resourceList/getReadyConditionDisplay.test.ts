@@ -1,5 +1,5 @@
 import type { BrokerAppCR } from '../../k8s/types';
-import { isReconciliationPending } from './getReadyConditionDisplay';
+import { isReconciliationPending, isRunningPreviousSpec } from './getReadyConditionDisplay';
 
 /** BrokerApp fixture with the given generation and observedGeneration. */
 const makeApp = (generation?: number, observedGeneration?: number): BrokerAppCR => ({
@@ -33,5 +33,50 @@ describe('isReconciliationPending', () => {
 
   it('is false when status is absent', () => {
     expect(isReconciliationPending({ ...makeApp(2), status: undefined })).toBe(false);
+  });
+});
+
+/** BrokerApp fixture with generation, observedGeneration and an optional boundSpec generation. */
+const makeBoundApp = (
+  generation: number,
+  observedGeneration: number,
+  boundGeneration?: number,
+): BrokerAppCR => ({
+  ...makeApp(generation, observedGeneration),
+  status: {
+    observedGeneration,
+    ...(boundGeneration === undefined
+      ? {}
+      : {
+          boundSpec: {
+            generation: boundGeneration,
+            spec: { serviceSelector: { matchLabels: { smoke1: 'true' } } },
+          },
+        }),
+  },
+});
+
+describe('isRunningPreviousSpec', () => {
+  it('is false when boundSpec matches the current generation', () => {
+    expect(isRunningPreviousSpec(makeBoundApp(2, 2, 2))).toBe(false);
+  });
+
+  it('is true when boundSpec lags behind after the operator processed an invalid edit', () => {
+    expect(isRunningPreviousSpec(makeBoundApp(3, 3, 2))).toBe(true);
+  });
+
+  it('is false when boundSpec is absent', () => {
+    expect(isRunningPreviousSpec(makeBoundApp(3, 3))).toBe(false);
+  });
+
+  it('is false while reconciliation is still pending, even if boundSpec lags', () => {
+    expect(isRunningPreviousSpec(makeBoundApp(3, 2, 2))).toBe(false);
+  });
+
+  it('is false when generation is absent', () => {
+    const app = makeBoundApp(3, 3, 2);
+    expect(
+      isRunningPreviousSpec({ ...app, metadata: { ...app.metadata, generation: undefined } }),
+    ).toBe(false);
   });
 });
