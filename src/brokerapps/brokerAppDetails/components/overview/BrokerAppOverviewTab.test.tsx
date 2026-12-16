@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { BrokerAppCR } from '../../../../k8s/types';
 import { K8sResourceConditionStatus } from '../../../../k8s/types';
 import { BrokerAppOverviewTab } from './BrokerAppOverviewTab';
@@ -162,6 +162,78 @@ describe('BrokerAppOverviewTab', () => {
   it('hides the reconciliation pending alert when observedGeneration is absent', () => {
     render(<BrokerAppOverviewTab obj={brokerApp} />);
     expect(screen.queryByTestId('broker-app-reconciliation-pending')).not.toBeInTheDocument();
+  });
+
+  it('shows the running-previous-spec alert with the validation error when boundSpec lags', () => {
+    const invalidEdit: BrokerAppCR = {
+      ...brokerApp,
+      metadata: { ...brokerApp.metadata, generation: 3 },
+      status: {
+        ...brokerApp.status,
+        observedGeneration: 3,
+        boundSpec: { generation: 2, spec: brokerApp.spec },
+        conditions: [
+          {
+            type: 'Valid',
+            status: K8sResourceConditionStatus.False,
+            reason: 'ServiceSelectorError',
+            message:
+              'spec.ServiceSelector must contain a non empty MatchLabels or MatchExpressions',
+          },
+        ],
+      },
+    };
+
+    render(<BrokerAppOverviewTab obj={invalidEdit} />);
+
+    const alert = screen.getByTestId('broker-app-running-previous-spec');
+    expect(alert).toHaveTextContent('Broker is running an earlier configuration');
+    expect(alert).toHaveTextContent(
+      'The broker is running configuration from generation 2. The current spec (generation 3) has not been applied.',
+    );
+    expect(alert).toHaveTextContent(
+      'Validation error: spec.ServiceSelector must contain a non empty MatchLabels or MatchExpressions',
+    );
+    expect(screen.queryByTestId('broker-app-reconciliation-pending')).not.toBeInTheDocument();
+    expect(within(alert).getByTestId('bound-spec-comparison')).toBeInTheDocument();
+  });
+
+  it('shows the running-previous-spec alert without a validation error when Valid is not False', () => {
+    const notYetApplied: BrokerAppCR = {
+      ...brokerApp,
+      metadata: { ...brokerApp.metadata, generation: 3 },
+      status: {
+        ...brokerApp.status,
+        observedGeneration: 3,
+        boundSpec: { generation: 2, spec: brokerApp.spec },
+        conditions: [],
+      },
+    };
+
+    render(<BrokerAppOverviewTab obj={notYetApplied} />);
+
+    const alert = screen.getByTestId('broker-app-running-previous-spec');
+    expect(alert).toHaveTextContent(
+      'The broker is running configuration from generation 2. The current spec (generation 3) has not been applied.',
+    );
+    expect(alert).not.toHaveTextContent('Validation error:');
+  });
+
+  it('shows only the reconciliation pending alert while the operator has not processed the edit', () => {
+    const justSaved: BrokerAppCR = {
+      ...brokerApp,
+      metadata: { ...brokerApp.metadata, generation: 3 },
+      status: {
+        ...brokerApp.status,
+        observedGeneration: 2,
+        boundSpec: { generation: 2, spec: brokerApp.spec },
+      },
+    };
+
+    render(<BrokerAppOverviewTab obj={justSaved} />);
+
+    expect(screen.getByTestId('broker-app-reconciliation-pending')).toBeInTheDocument();
+    expect(screen.queryByTestId('broker-app-running-previous-spec')).not.toBeInTheDocument();
   });
 
   it('renders without crashing when serviceSelector is missing from the CR', () => {
