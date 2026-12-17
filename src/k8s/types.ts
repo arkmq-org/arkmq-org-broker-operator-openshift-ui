@@ -54,12 +54,21 @@ export interface BrokerAppServiceBinding {
   assignedPort: number;
 }
 
+/** Snapshot of the last spec the operator validated and applied while the app was bound. */
+export interface AppBoundSpec {
+  spec: BrokerAppSpec;
+  /** metadata.generation the snapshot was taken from. */
+  generation: number;
+}
+
 export interface BrokerAppStatus {
   /** Last metadata.generation the operator reconciled. */
   observedGeneration?: number;
   conditions?: K8sResourceCondition[];
   /** Set by the operator once the app is bound to a BrokerService. */
   service?: BrokerAppServiceBinding;
+  /** Last validated spec; absent until the app first binds successfully. */
+  boundSpec?: AppBoundSpec;
 }
 
 export type BrokerAppCR = K8sResourceCommon & {
