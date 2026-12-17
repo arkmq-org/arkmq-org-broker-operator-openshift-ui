@@ -143,13 +143,13 @@ function useAppCharts(
       id: 'queue-depth',
       title: t('Queue Depth'),
       group: t('Broker Metrics'),
-      queries: queriesOf((selector) => `broker_queue_message_count${selector}`),
+      queries: queriesOf((selector) => `broker_address_message_count${selector}`),
     },
     {
       id: 'consumer-count',
       title: t('Consumer Count'),
       group: t('Broker Metrics'),
-      queries: queriesOf((selector) => `broker_queue_consumer_count${selector}`),
+      queries: queriesOf((selector) => `broker_address_consumer_count${selector}`),
     },
   ];
 }

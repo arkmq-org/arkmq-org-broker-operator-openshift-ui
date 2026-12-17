@@ -65,7 +65,7 @@ function useServiceCharts(
       group: t('Broker Metrics'),
       units: 'bytes',
       queries: inAppNamespaces(
-        (select) => `sum by (brokerapp) (broker_queue_persistent_size${select({ job })})`,
+        (select) => `sum by (brokerapp) (broker_address_persistent_size${select({ job })})`,
       ),
     },
     {
@@ -73,7 +73,7 @@ function useServiceCharts(
       title: t('Queue Depth per App'),
       group: t('Broker Metrics'),
       queries: inAppNamespaces(
-        (select) => `sum by (brokerapp) (broker_queue_message_count${select({ job })})`,
+        (select) => `sum by (brokerapp) (broker_address_message_count${select({ job })})`,
       ),
     },
   ];
