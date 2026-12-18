@@ -21,8 +21,8 @@ describe('BrokerServiceMetrics', () => {
     );
     expect(polledQueries()).toEqual(
       expect.arrayContaining([
-        'svc-ns sum(container_memory_working_set_bytes{namespace="svc-ns", pod="my-service-ss-0", container!=""})',
-        'svc-ns sum(rate(container_cpu_usage_seconds_total{namespace="svc-ns", pod="my-service-ss-0", container!=""}[5m]))',
+        'svc-ns sum(container_memory_working_set_bytes{namespace="svc-ns", pod="my-service-0-0", container!=""})',
+        'svc-ns sum(rate(container_cpu_usage_seconds_total{namespace="svc-ns", pod="my-service-0-0", container!=""}[5m]))',
       ]),
     );
   });
@@ -37,10 +37,10 @@ describe('BrokerServiceMetrics', () => {
     );
     expect(polledQueries()).toEqual(
       expect.arrayContaining([
-        'tenant-a sum by (brokerapp) (broker_queue_persistent_size{namespace="tenant-a", job="my-service-metrics"})',
-        'tenant-b sum by (brokerapp) (broker_queue_persistent_size{namespace="tenant-b", job="my-service-metrics"})',
-        'tenant-a sum by (brokerapp) (broker_queue_message_count{namespace="tenant-a", job="my-service-metrics"})',
-        'tenant-b sum by (brokerapp) (broker_queue_message_count{namespace="tenant-b", job="my-service-metrics"})',
+        'tenant-a sum by (brokerapp) (broker_address_persistent_size{namespace="tenant-a", job="my-service-metrics"})',
+        'tenant-b sum by (brokerapp) (broker_address_persistent_size{namespace="tenant-b", job="my-service-metrics"})',
+        'tenant-a sum by (brokerapp) (broker_address_message_count{namespace="tenant-a", job="my-service-metrics"})',
+        'tenant-b sum by (brokerapp) (broker_address_message_count{namespace="tenant-b", job="my-service-metrics"})',
       ]),
     );
   });

@@ -60,21 +60,9 @@ test.describe('BrokerService Creation Form', () => {
     yarn('chain-of-trust setup', { timeout: 1_200_000 });
 
     createNamespace(TEST_NAMESPACE);
-    yarn(
-      `chain-of-trust create-service-cert --name ${SERVICE_NAME} --namespace ${TEST_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
-    yarn(
-      `chain-of-trust create-service-cert --name yaml-test-broker --namespace ${TEST_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
-    yarn(`chain-of-trust create-service-cert --name labeled-broker --namespace ${TEST_NAMESPACE}`, {
+    yarn(`chain-of-trust create-control-plane-cert --namespace ${TEST_NAMESPACE}`, {
       timeout: 1_200_000,
     });
-    yarn(
-      `chain-of-trust create-service-cert --name copied-labels-broker --namespace ${TEST_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
     console.log('\nStarting BrokerService Creation Form tests\n');
   });
 
@@ -369,10 +357,9 @@ test.describe('BrokerService List Page', () => {
 
   test.beforeAll(() => {
     createNamespace(LIST_NAMESPACE);
-    yarn(
-      `chain-of-trust create-service-cert --name ${LIST_SERVICE_NAME} --namespace ${LIST_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
+    yarn(`chain-of-trust create-control-plane-cert --namespace ${LIST_NAMESPACE}`, {
+      timeout: 1_200_000,
+    });
     console.log('\nStarting BrokerService List Page tests\n');
   });
 
@@ -446,10 +433,9 @@ test.describe('BrokerService List Memory Usage', () => {
 
   test.beforeAll(() => {
     createNamespace(METRICS_NAMESPACE);
-    yarn(
-      `chain-of-trust create-service-cert --name ${NO_POD_SERVICE_NAME} --namespace ${METRICS_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
+    yarn(`chain-of-trust create-control-plane-cert --namespace ${METRICS_NAMESPACE}`, {
+      timeout: 1_200_000,
+    });
     console.log('\nStarting BrokerService List Memory Usage tests\n');
   });
 
@@ -471,7 +457,7 @@ test.describe('BrokerService List Memory Usage', () => {
     );
 
     const podPhase = kubectl(
-      `get pod ${NO_POD_SERVICE_NAME}-ss-0 -n ${METRICS_NAMESPACE} -o jsonpath='{.status.phase}'`,
+      `get pod ${NO_POD_SERVICE_NAME}-0-0 -n ${METRICS_NAMESPACE} -o jsonpath='{.status.phase}'`,
       { ignoreError: true },
     );
     expect(podPhase).not.toBe('Running');
@@ -517,10 +503,9 @@ test.describe('BrokerService Details Page', () => {
 
   test.beforeAll(() => {
     createNamespace(DETAILS_NAMESPACE);
-    yarn(
-      `chain-of-trust create-service-cert --name ${DETAILS_SERVICE_NAME} --namespace ${DETAILS_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
+    yarn(`chain-of-trust create-control-plane-cert --namespace ${DETAILS_NAMESPACE}`, {
+      timeout: 1_200_000,
+    });
     console.log('\nStarting BrokerService Details Page tests\n');
   });
 
@@ -625,10 +610,9 @@ test.describe('BrokerService Edit Page', () => {
 
   test.beforeAll(() => {
     createNamespace(EDIT_NAMESPACE);
-    yarn(
-      `chain-of-trust create-service-cert --name ${EDIT_SERVICE_NAME} --namespace ${EDIT_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
+    yarn(`chain-of-trust create-control-plane-cert --namespace ${EDIT_NAMESPACE}`, {
+      timeout: 1_200_000,
+    });
     console.log('\nStarting BrokerService Edit Page tests\n');
   });
 

@@ -58,8 +58,8 @@ describe('BrokerAppMetrics', () => {
 
     expect(polledQueries()).toEqual(
       new Set([
-        polled('my-ns', 'broker_queue_message_count{namespace="my-ns", brokerapp="my-app"}'),
-        polled('my-ns', 'broker_queue_consumer_count{namespace="my-ns", brokerapp="my-app"}'),
+        polled('my-ns', 'broker_address_message_count{namespace="my-ns", brokerapp="my-app"}'),
+        polled('my-ns', 'broker_address_consumer_count{namespace="my-ns", brokerapp="my-app"}'),
       ]),
     );
   });
@@ -77,15 +77,15 @@ describe('BrokerAppMetrics', () => {
     );
     expect(polledQueries()).toEqual(
       new Set([
-        polled('team-b', 'broker_queue_message_count{namespace="team-b", brokerapp="app-b"}'),
+        polled('team-b', 'broker_address_message_count{namespace="team-b", brokerapp="app-b"}'),
         polled(
           'team-a',
-          'broker_queue_message_count{namespace="team-a", brokerapp="app-a", address="ORDERS"}',
+          'broker_address_message_count{namespace="team-a", brokerapp="app-a", address="ORDERS"}',
         ),
-        polled('team-b', 'broker_queue_consumer_count{namespace="team-b", brokerapp="app-b"}'),
+        polled('team-b', 'broker_address_consumer_count{namespace="team-b", brokerapp="app-b"}'),
         polled(
           'team-a',
-          'broker_queue_consumer_count{namespace="team-a", brokerapp="app-a", address="ORDERS"}',
+          'broker_address_consumer_count{namespace="team-a", brokerapp="app-a", address="ORDERS"}',
         ),
       ]),
     );
@@ -100,15 +100,15 @@ describe('BrokerAppMetrics', () => {
     );
     expect(polledQueries()).toEqual(
       new Set([
-        polled('team-b', 'broker_queue_message_count{namespace="team-b", brokerapp="app-b"}'),
+        polled('team-b', 'broker_address_message_count{namespace="team-b", brokerapp="app-b"}'),
         polled(
           'team-b',
-          'broker_queue_message_count{namespace="team-b", brokerapp="app-c", address="ORDERS"}',
+          'broker_address_message_count{namespace="team-b", brokerapp="app-c", address="ORDERS"}',
         ),
-        polled('team-b', 'broker_queue_consumer_count{namespace="team-b", brokerapp="app-b"}'),
+        polled('team-b', 'broker_address_consumer_count{namespace="team-b", brokerapp="app-b"}'),
         polled(
           'team-b',
-          'broker_queue_consumer_count{namespace="team-b", brokerapp="app-c", address="ORDERS"}',
+          'broker_address_consumer_count{namespace="team-b", brokerapp="app-c", address="ORDERS"}',
         ),
       ]),
     );
@@ -160,19 +160,19 @@ describe('appQueueQueries', () => {
       { appNamespace: 'team-a', appName: 'app-a', address: 'ORDERS' },
       { appNamespace: 'team-a', appName: 'app-a', address: 'RETURNS' },
     ],
-    (selector) => `broker_queue_message_count${selector}`,
+    (selector) => `broker_address_message_count${selector}`,
   );
   it('names the app its own queues after themselves', () => {
     expect(own.query(namespacedSelect('team-b'))).toBe(
-      'broker_queue_message_count{namespace="team-b", brokerapp="app-b"}',
+      'broker_address_message_count{namespace="team-b", brokerapp="app-b"}',
     );
     expect(own.legend).toBe('{{queue}}');
   });
 
   it('reads the addresses consumed from an app in one query, sourced as <namespace>/<app>/<queue>', () => {
     expect(consumed.query(namespacedSelect('team-a'))).toBe(
-      'broker_queue_message_count{namespace="team-a", brokerapp="app-a", address="ORDERS"}' +
-        ' or broker_queue_message_count{namespace="team-a", brokerapp="app-a", address="RETURNS"}',
+      'broker_address_message_count{namespace="team-a", brokerapp="app-a", address="ORDERS"}' +
+        ' or broker_address_message_count{namespace="team-a", brokerapp="app-a", address="RETURNS"}',
     );
     expect(consumed.legend).toBe('team-a/app-a/{{queue}}');
   });
@@ -185,14 +185,14 @@ describe('appQueueQueries', () => {
         { appNamespace: 'team-a', appName: 'app-a', address: 'ORDERS' },
         { appNamespace: 'team-a', appName: 'app-a', address: 'RETURNS' },
       ],
-      (selector) => `rate(broker_queue_messages_added${selector}[5m])`,
+      (selector) => `rate(broker_address_messages_added${selector}[5m])`,
     );
     expect(ownRate.query(namespacedSelect('team-b'))).toBe(
-      'rate(broker_queue_messages_added{namespace="team-b", brokerapp="app-b"}[5m])',
+      'rate(broker_address_messages_added{namespace="team-b", brokerapp="app-b"}[5m])',
     );
     expect(consumedRate.query(namespacedSelect('team-a'))).toBe(
-      'rate(broker_queue_messages_added{namespace="team-a", brokerapp="app-a", address="ORDERS"}[5m])' +
-        ' or rate(broker_queue_messages_added{namespace="team-a", brokerapp="app-a", address="RETURNS"}[5m])',
+      'rate(broker_address_messages_added{namespace="team-a", brokerapp="app-a", address="ORDERS"}[5m])' +
+        ' or rate(broker_address_messages_added{namespace="team-a", brokerapp="app-a", address="RETURNS"}[5m])',
     );
   });
 });

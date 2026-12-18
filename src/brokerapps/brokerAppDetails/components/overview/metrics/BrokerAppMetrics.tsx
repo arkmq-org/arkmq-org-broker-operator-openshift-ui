@@ -93,7 +93,7 @@ export function appQueueReads(
  * @param name - The app's name
  * @param consumed - Addresses the app consumes from other apps
  * @param perQueue - The PromQL charted, given the selector of the queues it
- * reads, such as `rate(broker_queue_messages_added${selector}[5m])`. It must
+ * reads, such as `rate(broker_address_messages_added${selector}[5m])`. It must
  * keep the queue label, which names each series
  */
 export function appQueueQueries(
@@ -143,13 +143,13 @@ function useAppCharts(
       id: 'queue-depth',
       title: t('Queue Depth'),
       group: t('Broker Metrics'),
-      queries: queriesOf((selector) => `broker_queue_message_count${selector}`),
+      queries: queriesOf((selector) => `broker_address_message_count${selector}`),
     },
     {
       id: 'consumer-count',
       title: t('Consumer Count'),
       group: t('Broker Metrics'),
-      queries: queriesOf((selector) => `broker_queue_consumer_count${selector}`),
+      queries: queriesOf((selector) => `broker_address_consumer_count${selector}`),
     },
   ];
 }

@@ -123,13 +123,13 @@ test.describe('Prometheus Monitoring - ServiceMonitor Setup', () => {
     createNamespace(TEST_NAMESPACE);
     console.log(`✓ Namespace ${TEST_NAMESPACE} created`);
     //
-    // Create broker certificate for the test broker
-    console.log('\nStep 3: Creating broker certificate...');
-    yarn(`chain-of-trust create-service-cert --name test-broker --namespace ${TEST_NAMESPACE}`);
+    // Create control-plane certificate for the namespace
+    console.log('\nStep 3: Creating control-plane certificate...');
+    yarn(`chain-of-trust create-control-plane-cert --namespace ${TEST_NAMESPACE}`);
 
-    // Verify broker certificate was created
-    expect(secretExists('test-broker-broker-cert', TEST_NAMESPACE)).toBe(true);
-    console.log('✓ Broker certificate created');
+    // Verify control-plane certificate was created
+    expect(secretExists('arkmq-org-broker-control-plane-cert', TEST_NAMESPACE)).toBe(true);
+    console.log('✓ Control-plane certificate created');
 
     // Create Prometheus certificate
     console.log('\nStep 3a: Creating Prometheus certificate...');
@@ -182,7 +182,7 @@ spec:
 
     // Wait for broker pod to be ready
     console.log('⏳ Waiting for broker pod to be ready...');
-    await waitForPod(`test-broker-ss-0`, TEST_NAMESPACE, 600000);
+    await waitForPod(`test-broker-0-0`, TEST_NAMESPACE, 600000);
     console.log('✓ Broker pod is ready');
 
     // Deploy BrokerApp to create queues (ensures metrics are exported)
@@ -335,7 +335,7 @@ spec:
     console.log('\n⏳ Querying for broker queue metrics...');
     // Query for the APP.JOBS queue created by BrokerApp
     // filed in the owning app's namespace
-    const queueMetricsQuery = `broker_queue_message_count{namespace="${TEST_NAMESPACE}",queue="APP.JOBS"}`;
+    const queueMetricsQuery = `broker_address_message_count{namespace="${TEST_NAMESPACE}",queue="APP.JOBS"}`;
     // the target being up does not mean the queue has been scraped yet
     let queueMetricsResponse = queryPrometheusViaPod(promNs, queueMetricsQuery);
     for (let attempt = 1; attempt < 60; attempt++) {
@@ -355,7 +355,10 @@ spec:
 
     if (queueMetricsResponse.data.result.length === 0) {
       // show what the queue was filed under instead, if anything
-      const anyCopy = queryPrometheusViaPod(promNs, `broker_queue_message_count{queue="APP.JOBS"}`);
+      const anyCopy = queryPrometheusViaPod(
+        promNs,
+        `broker_address_message_count{queue="APP.JOBS"}`,
+      );
       anyCopy.data?.result.forEach((r) =>
         console.log(`  APP.JOBS series: ${JSON.stringify(r.metric)}`),
       );
@@ -366,7 +369,7 @@ spec:
     console.log(
       `✓ Queue metrics found: queue=${queueMetric.metric.queue}, address=${queueMetric.metric.address}`,
     );
-    console.log(`✓ broker_queue_message_count value: ${queueMetric.value[1]}`);
+    console.log(`✓ broker_address_message_count value: ${queueMetric.value[1]}`);
 
     // Verify the metric value is valid (should be 0 or more)
     expect(parseFloat(queueMetric.value[1])).toBeGreaterThanOrEqual(0);

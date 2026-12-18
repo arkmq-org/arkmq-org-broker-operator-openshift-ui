@@ -386,6 +386,52 @@ spec:
 }
 
 /**
+ * Creates the shared control-plane certificate in a namespace.
+ * The operator (since arkmq-org-broker-operator commit 9f018cf, Dec 2026) expects
+ * a single cert named 'arkmq-org-broker-control-plane-cert' per namespace instead
+ * of per-service certs. Without it, BrokerService resources stay Valid=False
+ * with reason MissingCertificate.
+ *
+ * @param {string} namespace - Namespace where BrokerService resources will be deployed
+ * @param {string} caIssuerName - Name of the CA issuer to use for signing
+ * @returns {Promise<object>} Resource names that were created
+ */
+async function createControlPlaneCert(namespace, caIssuerName) {
+  console.log(`📦 Creating control-plane certificate in namespace ${namespace}...`);
+
+  const bundleName = 'arkmq-org-broker-manager-ca';
+  console.log(`⏳ Waiting for CA secret to be distributed to namespace ${namespace}...`);
+  await waitForSecret(namespace, bundleName);
+
+  const certName = 'arkmq-org-broker-control-plane-cert';
+
+  const certYaml = `
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ${certName}
+  namespace: ${namespace}
+spec:
+  secretName: ${certName}
+  commonName: broker
+  dnsNames:
+  - '*.${namespace}.svc.cluster.local'
+  issuerRef:
+    name: ${caIssuerName}
+    kind: ClusterIssuer
+`;
+  await applyYaml(certYaml);
+  await waitForCertificate(namespace, certName);
+
+  console.log(`✅ Certificate ${certName} created successfully in namespace ${namespace}`);
+
+  return {
+    certName: certName,
+    secretName: certName,
+  };
+}
+
+/**
  * Creates a certificate for a BrokerApp
  *
  * @param {string} appName - Name of the BrokerApp
@@ -525,6 +571,7 @@ module.exports = {
   createTrustBundle,
   createOperatorCert,
   createServiceCertificate,
+  createControlPlaneCert,
   createAppCertificate,
   createPrometheusCertificate,
   setupCompletePKI,

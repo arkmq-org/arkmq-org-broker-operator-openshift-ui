@@ -249,13 +249,14 @@ helm upgrade trust-manager jetstack/trust-manager --install \
    - Trust bundle that distributes the CA to all namespaces
    - Operator certificate in the operator's namespace
 
-2. **Create BrokerService Certificate**:
+2. **Create Control-Plane Certificate** (one per namespace):
 
    ```bash
-   yarn chain-of-trust create-service-cert --name messaging-service --namespace my-namespace
+   yarn chain-of-trust create-control-plane-cert --namespace my-namespace
    ```
 
-   This creates a certificate with the correct DNS names for the BrokerService.
+   This creates the shared `arkmq-org-broker-control-plane-cert` in the namespace.
+   BrokerService resources cannot reach `Valid=True` without it.
 
 3. **Create BrokerApp Certificate**:
 
@@ -280,10 +281,10 @@ yarn chain-of-trust setup --namespace my-operator-namespace
 
 **Create certificates in different namespaces:**
 ```bash
-# Service in namespace X
-yarn chain-of-trust create-service-cert --name messaging-service --namespace service-namespace
+# Control-plane cert in namespace X (required before deploying any BrokerService)
+yarn chain-of-trust create-control-plane-cert --namespace service-namespace
 
-# App in namespace Y
+# App cert in namespace Y
 yarn chain-of-trust create-app-cert --name first-app --namespace app-namespace
 ```
 
@@ -301,9 +302,9 @@ The `setup` command creates:
 - `Bundle/arkmq-org-broker-manager-ca` - Trust bundle distributed to all namespaces
 - `Certificate/arkmq-org-broker-manager-cert` - Operator certificate
 
-The `create-service-cert` command creates:
-- `Certificate/<service-name>-broker-cert` - Service certificate with proper DNS names
-- `Secret/<service-name>-broker-cert` - Secret containing the certificate
+The `create-control-plane-cert` command creates:
+- `Certificate/arkmq-org-broker-control-plane-cert` - Shared control-plane certificate for the namespace
+- `Secret/arkmq-org-broker-control-plane-cert` - Secret containing the certificate
 
 The `create-app-cert` command creates:
 - `Certificate/<app-name>-app-cert` - App certificate

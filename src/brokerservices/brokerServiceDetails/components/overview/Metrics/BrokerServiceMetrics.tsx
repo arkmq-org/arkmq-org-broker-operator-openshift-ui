@@ -33,7 +33,7 @@ function useServiceCharts(
   // a service runs one broker, the only pod of its StatefulSet; the series
   // without a container sum the pod's containers, and would count them twice
   const brokerPod = (select: NamespacedSelect) =>
-    select({ pod: `${name ?? ''}-ss-0`, container: { op: '!=', value: '' } });
+    select({ pod: `${name ?? ''}-0-0`, container: { op: '!=', value: '' } });
   const inServiceNamespace = (query: MetricsQuery['query']): MetricsQuery[] =>
     namespace && name ? [{ namespace, query }] : [];
   const inAppNamespaces = (query: MetricsQuery['query']): MetricsQuery[] =>
@@ -65,7 +65,7 @@ function useServiceCharts(
       group: t('Broker Metrics'),
       units: 'bytes',
       queries: inAppNamespaces(
-        (select) => `sum by (brokerapp) (broker_queue_persistent_size${select({ job })})`,
+        (select) => `sum by (brokerapp) (broker_address_persistent_size${select({ job })})`,
       ),
     },
     {
@@ -73,7 +73,7 @@ function useServiceCharts(
       title: t('Queue Depth per App'),
       group: t('Broker Metrics'),
       queries: inAppNamespaces(
-        (select) => `sum by (brokerapp) (broker_queue_message_count${select({ job })})`,
+        (select) => `sum by (brokerapp) (broker_address_message_count${select({ job })})`,
       ),
     },
   ];

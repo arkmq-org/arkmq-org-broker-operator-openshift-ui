@@ -41,10 +41,10 @@ describe('namespacedSelect', () => {
   it('matches with the operator given', () => {
     expect(
       namespacedSelect('svc')({
-        pod: { op: '=~', value: 'messaging-ss-.*' },
+        pod: { op: '=~', value: 'messaging-0-.*' },
         container: { op: '!=', value: '' },
       }),
-    ).toBe('{namespace="svc", pod=~"messaging-ss-.*", container!=""}');
+    ).toBe('{namespace="svc", pod=~"messaging-0-.*", container!=""}');
   });
 
   it('escapes values so they cannot end their string', () => {

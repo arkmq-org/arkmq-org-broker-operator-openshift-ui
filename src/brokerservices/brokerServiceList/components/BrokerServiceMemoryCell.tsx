@@ -39,7 +39,7 @@ export function formatMemoryMiGi(bytes: number): string {
  * PromQL for the BrokerService broker pod's container working set — same series the
  * detail Memory chart reads, so list and overview stay comparable.
  *
- * @param name - BrokerService name (pod is `<name>-ss-0`)
+ * @param name - BrokerService name (pod is `<name>-0-0`)
  * @param namespace - Namespace the query is sent to
  * @returns Instant-vector PromQL, or empty when name/namespace are missing (disables polling)
  */
@@ -49,7 +49,7 @@ export function brokerServiceMemoryQuery(name?: string, namespace?: string): str
   }
   const select = namespacedSelect(namespace);
   return `sum(container_memory_working_set_bytes${select({
-    pod: `${name}-ss-0`,
+    pod: `${name}-0-0`,
     container: { op: '!=', value: '' },
   })})`;
 }
