@@ -52,6 +52,18 @@ export function isReconciliationPending(app: BrokerAppCR): boolean {
   );
 }
 
+/** Whether the broker still runs an earlier validated spec, e.g. after an invalid edit (false while reconciliation is pending or boundSpec is absent). */
+export function isRunningPreviousSpec(app: BrokerAppCR): boolean {
+  const generation = app.metadata?.generation;
+  const boundGeneration = app.status?.boundSpec?.generation;
+  return (
+    generation !== undefined &&
+    boundGeneration !== undefined &&
+    boundGeneration < generation &&
+    !isReconciliationPending(app)
+  );
+}
+
 const FAILED_REASON_PATTERN = /(Error|Failed)$/;
 
 export function getReadyConditionDisplay(

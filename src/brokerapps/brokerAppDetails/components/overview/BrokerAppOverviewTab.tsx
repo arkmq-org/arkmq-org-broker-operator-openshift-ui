@@ -3,16 +3,18 @@ import { Alert, PageSection, Stack, StackItem, Title } from '@patternfly/react-c
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { BrokerServiceModel } from '../../../../k8s/models';
-import type { BrokerAppCR } from '../../../../k8s/types';
+import { K8sResourceConditionStatus, type BrokerAppCR } from '../../../../k8s/types';
 import {
   isBrokerAppDraining,
   isReconciliationPending,
+  isRunningPreviousSpec,
 } from '../../../../shared-components/resourceList/getReadyConditionDisplay';
 import { ConditionsTable } from '../../../../shared-components/resourceDetails/ConditionsTable';
 import { ResourceLabelsAndAnnotations } from '../../../../shared-components/resourceDetails/ResourceLabelsAndAnnotations';
 import { ConnectionInformationSection } from './connectionInformation/ConnectionInformationSection';
 import { AddressesSection } from './addresses/AddressesSection';
 import { BrokerAppMetrics } from './metrics/BrokerAppMetrics';
+import { BoundSpecComparison } from './boundSpecComparison/BoundSpecComparison';
 
 export interface BrokerAppOverviewTabProps {
   /** Watched BrokerApp CR passed through HorizontalNav. */
@@ -24,6 +26,10 @@ export const BrokerAppOverviewTab: FC<BrokerAppOverviewTabProps> = ({ obj }) => 
   const { t } = useTranslation('plugin__arkmq-org-broker-operator-openshift-ui');
 
   const isDeleting = !!obj?.metadata?.deletionTimestamp;
+  const validationError = obj?.status?.conditions?.find(
+    (condition) =>
+      condition.type === 'Valid' && condition.status === K8sResourceConditionStatus.False,
+  )?.message;
 
   return (
     <PageSection data-test="broker-app-overview-tab">
@@ -70,6 +76,38 @@ export const BrokerAppOverviewTab: FC<BrokerAppOverviewTabProps> = ({ obj }) => 
                   generation: obj.metadata?.generation,
                   observedGeneration: obj.status?.observedGeneration,
                 },
+              )}
+            </Alert>
+          </StackItem>
+        )}
+        {obj && isRunningPreviousSpec(obj) && (
+          <StackItem>
+            <Alert
+              variant="warning"
+              isInline
+              title={t('Broker is running an earlier configuration')}
+              data-test="broker-app-running-previous-spec"
+            >
+              {t(
+                'The broker is running configuration from generation {{boundGeneration}}. The current spec (generation {{generation}}) has not been applied.',
+                {
+                  boundGeneration: obj.status?.boundSpec?.generation,
+                  generation: obj.metadata?.generation,
+                },
+              )}
+              {validationError && (
+                <>
+                  {' '}
+                  {t('Validation error:')} {validationError}
+                </>
+              )}
+              {obj.status?.boundSpec && obj.metadata?.generation !== undefined && (
+                <BoundSpecComparison
+                  boundSpec={obj.status.boundSpec.spec}
+                  boundGeneration={obj.status.boundSpec.generation}
+                  currentSpec={obj.spec}
+                  generation={obj.metadata.generation}
+                />
               )}
             </Alert>
           </StackItem>
