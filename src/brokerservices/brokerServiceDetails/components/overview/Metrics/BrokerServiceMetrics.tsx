@@ -30,10 +30,11 @@ function useServiceCharts(
 ): MetricsChartSpec[] {
   const { t } = useTranslation('plugin__arkmq-org-broker-operator-openshift-ui');
 
-  // a service runs one broker, the only pod of its StatefulSet; the series
-  // without a container sum the pod's containers, and would count them twice
+  // a service runs one broker; child Broker CR is `{name}-0`, StatefulSet matches
+  // that CR name, so the pod is `{name}-0-0`. Series without a container label
+  // would double-count when summing containers.
   const brokerPod = (select: NamespacedSelect) =>
-    select({ pod: `${name ?? ''}-ss-0`, container: { op: '!=', value: '' } });
+    select({ pod: `${name ?? ''}-0-0`, container: { op: '!=', value: '' } });
   const inServiceNamespace = (query: MetricsQuery['query']): MetricsQuery[] =>
     namespace && name ? [{ namespace, query }] : [];
   const inAppNamespaces = (query: MetricsQuery['query']): MetricsQuery[] =>

@@ -337,25 +337,28 @@ spec:
   };
 }
 
+/** Shared operand/control-plane cert secret name expected by the operator per namespace. */
+const CONTROL_PLANE_CERT_NAME = 'arkmq-org-broker-control-plane-cert';
+
 /**
- * Creates a certificate for a BrokerService
+ * Creates the shared control-plane certificate for all BrokerServices in a namespace.
+ * The operator looks up a fixed secret name (not per-service `{name}-broker-cert`).
+ * Idempotent: safe to call once per namespace even when multiple BrokerServices will be created.
  *
- * @param {string} serviceName - Name of the BrokerService
- * @param {string} namespace - Namespace where the BrokerService will be deployed
+ * @param {string} [_serviceName] - Optional BrokerService name kept for CLI compatibility; ignored for cert naming
+ * @param {string} namespace - Namespace where BrokerServices will be deployed
  * @param {string} caIssuerName - Name of the CA issuer to use for signing
  * @returns {Promise<object>} Resource names that were created
  */
-async function createServiceCertificate(serviceName, namespace, caIssuerName) {
-  console.log(
-    `📦 Creating certificate for BrokerService '${serviceName}' in namespace ${namespace}...`,
-  );
+async function createServiceCertificate(_serviceName, namespace, caIssuerName) {
+  console.log(`📦 Creating shared control-plane certificate in namespace ${namespace}...`);
 
   // Wait for the CA secret to appear in the namespace (distributed by trust-manager)
   const bundleName = 'arkmq-org-broker-manager-ca';
   console.log(`⏳ Waiting for CA secret to be distributed to namespace ${namespace}...`);
   await waitForSecret(namespace, bundleName);
 
-  const certName = `${serviceName}-broker-cert`;
+  const certName = CONTROL_PLANE_CERT_NAME;
 
   const certYaml = `
 apiVersion: cert-manager.io/v1
@@ -365,11 +368,9 @@ metadata:
   namespace: ${namespace}
 spec:
   secretName: ${certName}
-  commonName: ${serviceName}
+  commonName: broker
   dnsNames:
-  - ${serviceName}
-  - ${serviceName}.${namespace}.svc.cluster.local
-  - '*.${serviceName}-hdls-svc.${namespace}.svc.cluster.local'
+  - '*.${namespace}.svc.cluster.local'
   issuerRef:
     name: ${caIssuerName}
     kind: ClusterIssuer
@@ -377,7 +378,7 @@ spec:
   await applyYaml(certYaml);
   await waitForCertificate(namespace, certName);
 
-  console.log(`✅ Certificate ${certName} created successfully for BrokerService`);
+  console.log(`✅ Certificate ${certName} created successfully in namespace ${namespace}`);
 
   return {
     certName: certName,

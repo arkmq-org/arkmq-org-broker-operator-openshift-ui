@@ -7,21 +7,21 @@
  *
  * Usage:
  *   yarn chain-of-trust setup [options]
- *   yarn chain-of-trust create-service-cert --name <service-name> --namespace <namespace>
+ *   yarn chain-of-trust create-service-cert --namespace <namespace> [--name <service-name>]
  *   yarn chain-of-trust create-app-cert --name <app-name> --namespace <namespace>
  *   yarn chain-of-trust create-prometheus-cert --namespace <namespace>
  *   yarn chain-of-trust cleanup [options]
  *
  * Commands:
  *   setup                       Create PKI infrastructure (root CA, issuers, trust bundle, operator cert)
- *   create-service-cert         Create certificate for a BrokerService
+ *   create-service-cert         Create shared control-plane cert for BrokerServices in a namespace
  *   create-app-cert             Create certificate for a BrokerApp
  *   create-prometheus-cert      Create certificate for Prometheus metrics scraping with mTLS
  *   cleanup                     Remove PKI infrastructure
  *
  * Options:
  *   --namespace <name>          Target namespace (auto-detected from cluster if omitted for setup)
- *   --name <name>               Resource name (required for create-service-cert and create-app-cert)
+ *   --name <name>               Resource name (required for create-app-cert; optional for create-service-cert)
  *   --help                      Show this help message
  */
 
@@ -52,29 +52,29 @@ BrokerService and BrokerApp CRDs.
 
 Usage:
   yarn chain-of-trust setup
-  yarn chain-of-trust create-service-cert --name <service-name> --namespace <namespace>
+  yarn chain-of-trust create-service-cert --namespace <namespace>
   yarn chain-of-trust create-app-cert --name <app-name> --namespace <namespace>
   yarn chain-of-trust create-prometheus-cert --namespace <namespace>
   yarn chain-of-trust cleanup
 
 Commands:
   setup                       Create PKI infrastructure (root CA, issuers, trust bundle, operator cert)
-  create-service-cert         Create certificate for a BrokerService
+  create-service-cert         Create shared control-plane cert (arkmq-org-broker-control-plane-cert) for a namespace
   create-app-cert             Create certificate for a BrokerApp
   create-prometheus-cert      Create certificate for Prometheus metrics scraping with mTLS
   cleanup                     Remove PKI infrastructure
 
 Options:
   --namespace <name>          Target namespace (required for create-service-cert, create-app-cert, create-prometheus-cert)
-  --name <name>               Resource name (required for create-service-cert and create-app-cert)
+  --name <name>               Resource name (required for create-app-cert; optional/ignored for create-service-cert)
   --help                      Show this help message
 
 Examples:
   # Setup the PKI infrastructure (creates operator cert in the operator's namespace)
   yarn chain-of-trust setup
 
-  # Create certificate for a BrokerService
-  yarn chain-of-trust create-service-cert --name messaging-service --namespace service-namespace
+  # Create the shared control-plane certificate for all BrokerServices in a namespace
+  yarn chain-of-trust create-service-cert --namespace service-namespace
 
   # Create a certificate for a BrokerApp
   yarn chain-of-trust create-app-cert --name first-app --namespace app-namespace
@@ -124,6 +124,7 @@ const resourceNames = {
   caIssuer: 'broker-ca-issuer',
   bundle: 'arkmq-org-broker-manager-ca',
   operatorCert: 'arkmq-org-broker-manager-cert',
+  controlPlaneCert: 'arkmq-org-broker-control-plane-cert',
 };
 
 /**
@@ -173,9 +174,7 @@ async function setup() {
     );
     console.log('\nYou can now:');
     console.log(`  1. Create BrokerService and BrokerApp certificates using:`);
-    console.log(
-      `     yarn chain-of-trust create-service-cert --name <service-name> --namespace <namespace>`,
-    );
+    console.log(`     yarn chain-of-trust create-service-cert --namespace <namespace>`);
     console.log(
       `     yarn chain-of-trust create-app-cert --name <app-name> --namespace <namespace>`,
     );
@@ -197,25 +196,23 @@ async function setup() {
  * Create Service Certificate function
  */
 async function createServiceCert() {
-  if (!name) {
-    console.error('\n❌ Error: --name is required for create-service-cert');
-    showHelp();
-  }
   if (!namespace) {
     console.error('\n❌ Error: --namespace is required for create-service-cert');
     showHelp();
   }
 
-  console.log(`\n📜 Creating certificates for BrokerService '${name}' in namespace ${namespace}\n`);
+  console.log(`\n📜 Creating shared control-plane certificate in namespace ${namespace}\n`);
 
   try {
     const result = await createServiceCertificate(name, namespace, resourceNames.caIssuer);
 
     console.log('\n✅ BrokerService Certificate Created!\n');
     console.log(`Created resources:`);
-    console.log(`  ✓ Certificate: ${result.certName} (service)`);
-    console.log(`  ✓ Secret: ${result.secretName} (service)`);
-    console.log(`\nYou can now deploy your BrokerService '${name}' in namespace ${namespace}\n`);
+    console.log(`  ✓ Certificate: ${result.certName} (shared control-plane)`);
+    console.log(`  ✓ Secret: ${result.secretName} (shared control-plane)`);
+    console.log(
+      `\nYou can now deploy BrokerServices in namespace ${namespace} (one cert covers all services)\n`,
+    );
   } catch (error) {
     console.error('\n❌ Error creating service certificate:', error.message);
     console.error('\nMake sure:');
@@ -319,8 +316,10 @@ async function cleanup() {
       `kubectl delete secret ${resourceNames.operatorCert} -n ${operatorCertNamespace} --ignore-not-found=true`,
     );
 
-    // Delete all broker certificates (service and app) from all namespaces
-    console.log('  Deleting all BrokerService certificates...');
+    // Delete shared control-plane certificates (and any legacy per-service broker-cert)
+    console.log('  Deleting all BrokerService / control-plane certificates...');
+    await deleteCertificatePattern(resourceNames.controlPlaneCert);
+    await deleteSecretPattern(resourceNames.controlPlaneCert);
     await deleteCertificatePattern('broker-cert');
     await deleteSecretPattern('broker-cert');
 
@@ -354,7 +353,9 @@ async function cleanup() {
     console.log(
       `  ✓ Operator certificate (${resourceNames.operatorCert} from ${operatorCertNamespace})`,
     );
-    console.log(`  ✓ All BrokerService certificates and secrets (pattern: *broker-cert*)`);
+    console.log(
+      `  ✓ All control-plane certificates and secrets (${resourceNames.controlPlaneCert}, *broker-cert*)`,
+    );
     console.log(`  ✓ All BrokerApp certificates and secrets (pattern: *app-cert*)`);
     console.log(`  ✓ All Prometheus certificates and secrets (pattern: *prometheus-cert*)`);
     console.log(`  ✓ ClusterIssuers: ${resourceNames.rootIssuer}, ${resourceNames.caIssuer}`);

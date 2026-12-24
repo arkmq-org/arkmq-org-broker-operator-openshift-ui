@@ -8,6 +8,8 @@ import {
   waitForCondition,
   waitForPod,
   secretExists,
+  brokerServicePodName,
+  CONTROL_PLANE_CERT_SECRET,
 } from '../fixtures/k8s';
 
 // Prometheus API response types
@@ -123,13 +125,13 @@ test.describe('Prometheus Monitoring - ServiceMonitor Setup', () => {
     createNamespace(TEST_NAMESPACE);
     console.log(`✓ Namespace ${TEST_NAMESPACE} created`);
     //
-    // Create broker certificate for the test broker
-    console.log('\nStep 3: Creating broker certificate...');
-    yarn(`chain-of-trust create-service-cert --name test-broker --namespace ${TEST_NAMESPACE}`);
+    // Create shared control-plane certificate for BrokerServices in this namespace
+    console.log('\nStep 3: Creating broker control-plane certificate...');
+    yarn(`chain-of-trust create-service-cert --namespace ${TEST_NAMESPACE}`);
 
-    // Verify broker certificate was created
-    expect(secretExists('test-broker-broker-cert', TEST_NAMESPACE)).toBe(true);
-    console.log('✓ Broker certificate created');
+    // Verify control-plane certificate was created
+    expect(secretExists(CONTROL_PLANE_CERT_SECRET, TEST_NAMESPACE)).toBe(true);
+    console.log('✓ Broker control-plane certificate created');
 
     // Create Prometheus certificate
     console.log('\nStep 3a: Creating Prometheus certificate...');
@@ -182,7 +184,7 @@ spec:
 
     // Wait for broker pod to be ready
     console.log('⏳ Waiting for broker pod to be ready...');
-    await waitForPod(`test-broker-ss-0`, TEST_NAMESPACE, 600000);
+    await waitForPod(brokerServicePodName('test-broker'), TEST_NAMESPACE, 600000);
     console.log('✓ Broker pod is ready');
 
     // Deploy BrokerApp to create queues (ensures metrics are exported)

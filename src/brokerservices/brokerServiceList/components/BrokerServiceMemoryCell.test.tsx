@@ -39,7 +39,7 @@ describe('brokerServiceMemoryQuery', () => {
 
   it('pins the broker pod working-set query to the service namespace', () => {
     expect(brokerServiceMemoryQuery('my-service', 'svc-ns')).toBe(
-      'sum(container_memory_working_set_bytes{namespace="svc-ns", pod="my-service-ss-0", container!=""})',
+      'sum(container_memory_working_set_bytes{namespace="svc-ns", pod="my-service-0-0", container!=""})',
     );
   });
 });
@@ -102,7 +102,7 @@ describe('BrokerServiceMemoryCell', () => {
         endpoint: 'api/v1/query',
         namespace: 'svc-ns',
         query:
-          'sum(container_memory_working_set_bytes{namespace="svc-ns", pod="my-service-ss-0", container!=""})',
+          'sum(container_memory_working_set_bytes{namespace="svc-ns", pod="my-service-0-0", container!=""})',
         delay: 30_000,
       }),
     );

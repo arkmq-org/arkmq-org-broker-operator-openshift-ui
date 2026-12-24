@@ -10,6 +10,7 @@ import {
   applyYaml,
   secretExists,
   getResource,
+  brokerServicePodName,
 } from '../fixtures/k8s';
 import { login } from '../fixtures/auth';
 
@@ -40,15 +41,11 @@ test.describe('BrokerApp lifecycle', () => {
 
     createNamespace(TEST_NAMESPACE);
 
-    console.log(`\nCreating BrokerService certificates...`);
-    yarn(
-      `chain-of-trust create-service-cert --name ${SERVICE_NAME} --namespace ${TEST_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
-    yarn(
-      `chain-of-trust create-service-cert --name labeled-for-app-copy --namespace ${TEST_NAMESPACE}`,
-      { timeout: 1_200_000 },
-    );
+    // One shared control-plane cert covers every BrokerService in this namespace.
+    console.log(`\nCreating BrokerService control-plane certificate...`);
+    yarn(`chain-of-trust create-service-cert --namespace ${TEST_NAMESPACE}`, {
+      timeout: 1_200_000,
+    });
 
     console.log('\nStarting BrokerApp lifecycle tests\n');
   });
@@ -95,7 +92,7 @@ spec:
 
     // 1b. Wait for the broker pod to be ready and BrokerService to be deployed
     console.log('\nWaiting for BrokerService to be ready...');
-    await waitForPod(`${SERVICE_NAME}-ss-0`, TEST_NAMESPACE, 1800000);
+    await waitForPod(brokerServicePodName(SERVICE_NAME), TEST_NAMESPACE, 1800000);
     await waitForCondition(
       'brokerservice',
       SERVICE_NAME,

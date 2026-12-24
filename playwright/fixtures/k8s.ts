@@ -1,6 +1,24 @@
 import { execSync, spawn } from 'child_process';
 
 /**
+ * Shared control-plane / operand certificate secret name the operator expects
+ * in each BrokerService namespace (operator #1616; replaces per-service `{name}-broker-cert`).
+ */
+export const CONTROL_PLANE_CERT_SECRET = 'arkmq-org-broker-control-plane-cert';
+
+/**
+ * Returns the broker pod name for a BrokerService under current operator naming.
+ * The child Broker CR is `{serviceName}-0` and the StatefulSet uses that CR name,
+ * so the first pod is `{serviceName}-0-0` (not `{serviceName}-ss-0`).
+ *
+ * @param serviceName - BrokerService metadata.name
+ * @returns Pod name to wait on / log from in e2e tests
+ */
+export function brokerServicePodName(serviceName: string): string {
+  return `${serviceName}-0-0`;
+}
+
+/**
  * Strip ANSI color codes and control characters from a string
  */
 function stripAnsi(str: string): string {

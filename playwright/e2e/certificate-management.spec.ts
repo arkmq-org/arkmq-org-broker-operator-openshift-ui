@@ -10,6 +10,8 @@ import {
   deleteNamespace,
   applyYaml,
   secretExists,
+  brokerServicePodName,
+  CONTROL_PLANE_CERT_SECRET,
 } from '../fixtures/k8s';
 
 const TEST_NAMESPACE = 'cert-mgmt-e2e-test';
@@ -68,18 +70,18 @@ test.describe('Certificate Management E2E', () => {
     console.log('\n📦 Step 2: Creating test namespace...');
     createNamespace(TEST_NAMESPACE);
 
-    // Step 3: Create BrokerService certificates
-    console.log('\n📦 Step 3: Creating BrokerService certificate...');
+    // Step 3: Create shared control-plane certificate for BrokerServices in this namespace
+    console.log('\n📦 Step 3: Creating BrokerService control-plane certificate...');
     const serviceCertOutput = yarn(
-      `chain-of-trust create-service-cert --name ${SERVICE_NAME} --namespace ${TEST_NAMESPACE}`,
+      `chain-of-trust create-service-cert --namespace ${TEST_NAMESPACE}`,
       { timeout: 1_200_000 },
     );
     expect(serviceCertOutput).toContain('BrokerService Certificate Created');
-    expect(serviceCertOutput).toContain(`${SERVICE_NAME}-broker-cert`);
+    expect(serviceCertOutput).toContain(CONTROL_PLANE_CERT_SECRET);
 
     // Verify certificates exist
     expect(secretExists('arkmq-org-broker-manager-ca', TEST_NAMESPACE)).toBe(true);
-    expect(secretExists(`${SERVICE_NAME}-broker-cert`, TEST_NAMESPACE)).toBe(true);
+    expect(secretExists(CONTROL_PLANE_CERT_SECRET, TEST_NAMESPACE)).toBe(true);
 
     // Step 4: Deploy BrokerService
     console.log('\n📦 Step 4: Deploying BrokerService...');
@@ -113,7 +115,7 @@ spec:
 
     // Wait for broker pod to be running (longer timeout for CI image pulls)
     console.log('\n⏳ Waiting for broker pod to be ready...');
-    await waitForPod(`${SERVICE_NAME}-ss-0`, TEST_NAMESPACE, 1_800_000);
+    await waitForPod(brokerServicePodName(SERVICE_NAME), TEST_NAMESPACE, 1_800_000);
 
     // Wait for BrokerService to be deployed
     console.log('\n⏳ Waiting for BrokerService to be deployed...');
@@ -172,7 +174,7 @@ spec:
 
     // Step 7: Verify broker is functional
     console.log('\n📦 Step 7: Verifying broker is active...');
-    const brokerLogs = kubectl(`logs ${SERVICE_NAME}-ss-0 -n ${TEST_NAMESPACE}`, {
+    const brokerLogs = kubectl(`logs ${brokerServicePodName(SERVICE_NAME)} -n ${TEST_NAMESPACE}`, {
       timeout: 30000,
     });
 
@@ -191,7 +193,7 @@ spec:
     expect(secretNames).toContain('arkmq-org-broker-manager-ca');
     // Operator cert is in the operator namespace
     expect(secretExists('arkmq-org-broker-manager-cert', operatorNamespace)).toBe(true);
-    expect(secretNames).toContain(`${SERVICE_NAME}-broker-cert`);
+    expect(secretNames).toContain(CONTROL_PLANE_CERT_SECRET);
     expect(secretNames).toContain(`${APP_NAME}-app-cert`);
     expect(secretNames).toContain(`${APP_NAME}-binding-secret`);
 
